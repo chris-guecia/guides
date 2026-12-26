@@ -27,8 +27,8 @@ pre .k,pre .kn,pre .kc,pre .kr,pre .ow{color:#ffd43b}pre .s,pre .s1,pre .s2,pre 
 @media print{.bar,nav,.cp{display:none}pre{white-space:pre-wrap;background:#fff;color:#000;border:1px solid #999}pre span{color:inherit!important}}
 </style></head><body>
 <header><h1>Python cheat sheet</h1><p>For interviews and everyday data work. Every example has type hints and is formatted with Ruff. Lines marked <code># =&gt;</code> show the real result.</p></header>
-<div class="bar"><input id="q" type="search" placeholder="Search: csv, heap, dataclass, finally" aria-label="Search the cheat sheet" autocomplete="off"><select id="jump" aria-label="Jump to a section"><option value="files-and-formats">Files and formats</option><option value="errors">Errors</option><option value="lists-dicts-and-sets">Lists, dicts and sets</option><option value="strings">Strings</option><option value="loops-and-logic">Loops and logic</option><option value="functions">Functions</option><option value="type-hints">Type hints</option><option value="dataclasses">Dataclasses</option><option value="classes-and-oop">Classes and OOP</option><option value="handy-standard-library">Handy standard library</option><option value="interview-patterns">Interview patterns</option><option value="data-engineering-tasks">Data engineering tasks</option><option value="running-things-in-parallel">Running things in parallel</option><option value="testing-with-pytest">Testing with pytest</option><option value="testing-with-unittest">Testing with unittest</option><option value="script">A complete script</option><option value="common-traps">Common traps</option><option value="speed">How fast is it?</option><option value="virtual-environments-built-in">Virtual environments: built in</option><option value="virtual-environments-uv">Virtual environments: uv</option></select></div>
-<div class="wrap"><nav aria-label="Sections"><a href="#files-and-formats">Files and formats</a><a href="#errors">Errors</a><a href="#lists-dicts-and-sets">Lists, dicts and sets</a><a href="#strings">Strings</a><a href="#loops-and-logic">Loops and logic</a><a href="#functions">Functions</a><a href="#type-hints">Type hints</a><a href="#dataclasses">Dataclasses</a><a href="#classes-and-oop">Classes and OOP</a><a href="#handy-standard-library">Handy standard library</a><a href="#interview-patterns">Interview patterns</a><a href="#data-engineering-tasks">Data engineering tasks</a><a href="#running-things-in-parallel">Running things in parallel</a><a href="#testing-with-pytest">Testing with pytest</a><a href="#testing-with-unittest">Testing with unittest</a><a href="#script">A complete script</a><a href="#common-traps">Common traps</a><a href="#speed">How fast is it?</a><a href="#virtual-environments-built-in">Virtual environments: built in</a><a href="#virtual-environments-uv">Virtual environments: uv</a></nav><main><p id="none" hidden>Nothing found. Try a shorter word.</p><section id="files-and-formats"><h2>Files and formats</h2><p class="in">Always name the encoding, and always use with, so that files are closed.</p><div class="grid"><article class="card"><div class="top"><h3>Read a CSV in chunks</h3><button type="button" class="cp" aria-label="Copy Read a CSV in chunks">Copy</button></div><p>A generator holds only one chunk in memory, so it works on files of any size. Forgetting the last partial chunk is the classic bug.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
+<div class="bar"><input id="q" type="search" placeholder="Search: csv, heap, dataclass, finally" aria-label="Search the cheat sheet" autocomplete="off"><select id="jump" aria-label="Jump to a section"><option value="files-and-formats">Files and formats</option><option value="errors">Errors</option><option value="lists-dicts-and-sets">Lists, dicts and sets</option><option value="strings">Strings</option><option value="loops-and-logic">Loops and logic</option><option value="functions">Functions</option><option value="type-hints">Type hints</option><option value="dataclasses">Dataclasses</option><option value="classes-and-oop">Classes and OOP</option><option value="handy-standard-library">Handy standard library</option><option value="interview-patterns">Interview patterns</option><option value="data-engineering-tasks">Data engineering tasks</option><option value="running-things-in-parallel">Running things in parallel</option><option value="logging">Logging</option><option value="testing-with-pytest">Testing with pytest</option><option value="testing-with-unittest">Testing with unittest</option><option value="script">A complete script</option><option value="common-traps">Common traps</option><option value="speed">How fast is it?</option><option value="virtual-environments-built-in">Virtual environments: built in</option><option value="virtual-environments-uv">Virtual environments: uv</option></select></div>
+<div class="wrap"><nav aria-label="Sections"><a href="#files-and-formats">Files and formats</a><a href="#errors">Errors</a><a href="#lists-dicts-and-sets">Lists, dicts and sets</a><a href="#strings">Strings</a><a href="#loops-and-logic">Loops and logic</a><a href="#functions">Functions</a><a href="#type-hints">Type hints</a><a href="#dataclasses">Dataclasses</a><a href="#classes-and-oop">Classes and OOP</a><a href="#handy-standard-library">Handy standard library</a><a href="#interview-patterns">Interview patterns</a><a href="#data-engineering-tasks">Data engineering tasks</a><a href="#running-things-in-parallel">Running things in parallel</a><a href="#logging">Logging</a><a href="#testing-with-pytest">Testing with pytest</a><a href="#testing-with-unittest">Testing with unittest</a><a href="#script">A complete script</a><a href="#common-traps">Common traps</a><a href="#speed">How fast is it?</a><a href="#virtual-environments-built-in">Virtual environments: built in</a><a href="#virtual-environments-uv">Virtual environments: uv</a></nav><main><p id="none" hidden>Nothing found. Try a shorter word.</p><section id="files-and-formats"><h2>Files and formats</h2><p class="in">Always name the encoding, and always use with, so that files are closed.</p><div class="grid"><article class="card"><div class="top"><h3>Read a CSV in chunks</h3><button type="button" class="cp" aria-label="Copy Read a CSV in chunks">Copy</button></div><p>A generator holds only one chunk in memory, so it works on files of any size. Forgetting the last partial chunk is the classic bug.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
@@ -1288,7 +1288,210 @@ pre .k,pre .kn,pre .kc,pre .kr,pre .ow{color:#ffd43b}pre .s,pre .s1,pre .s2,pre 
     <span class="k">return</span> <span class="p">[</span><span class="n">t</span><span class="o">.</span><span class="n">result</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tasks</span><span class="p">]</span>
 
 
-<span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>  <span class="res"># =&gt; [10, 20]</span></code></pre></article></div></section><section id="testing-with-pytest"><h2>Testing with pytest</h2><p class="in">pytest is the one thing on this page you have to install. A plain assert is all you need.</p><div class="grid"><article class="card"><div class="top"><h3>Basic test</h3><button type="button" class="cp" aria-label="Copy Basic test">Copy</button></div><p>Name files test_*.py and functions test_*. Run with: pytest -q</p><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">test_makes_lower_case_words</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>  <span class="res"># =&gt; [10, 20]</span></code></pre></article></div></section><section id="logging"><h2>Logging</h2><p class="in">print is for output. Logging is for telling you later what happened, when, and where.</p><div class="best"><h3>Best practices</h3><ul><li><b>Configure once, at the start</b>, from your main program. A separate <code>logging_config.py</code> is a good habit: one place to change, and nothing hidden in the modules.</li><li><b>Everywhere else, write one line:</b> <code>log = logging.getLogger(__name__)</code>. No handlers, no levels.</li><li><b>Do not configure when a file is imported.</b> Put it in a function and call it, or your tests and anyone who imports you will get your settings.</li><li><b>Pass values separately:</b> <code>log.info("got %s", x)</code>. The text is only built if the message is shown, and tools can group the messages.</li><li><b>Keep <code>disable_existing_loggers</code> False.</b> The default is True, which silences loggers made before the setup ran.</li><li><b>Take the level from outside</b>, such as a <code>LOG_LEVEL</code> variable.</li><li><b>Never log passwords, tokens or personal data.</b></li><li><b>In containers, log to the console only.</b> The platform collects it. Files are for programs that run on a normal server.</li><li><b>Writing a library?</b> Add no handlers except <code>logging.NullHandler()</code>. The application decides.</li></ul></div><div class="grid"><article class="card"><div class="top"><h3>A logger in every module</h3><button type="button" class="cp" aria-label="Copy A logger in every module">Copy</button></div><p>__name__ has no quotes. It is a variable that Python sets to the module&#x27;s name.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"loading </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span></code></pre></article><article class="card"><div class="top"><h3>What the name does</h3><button type="button" class="cp" aria-label="Copy What the name does">Copy</button></div><p>Any text works. The same name always gives the same logger, and dots make a family tree.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">a</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"myapp.db"</span><span class="p">)</span>
+<span class="n">b</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"myapp.db"</span><span class="p">)</span>
+<span class="n">a</span> <span class="ow">is</span> <span class="n">b</span>  <span class="res"># =&gt; True</span>
+
+<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"myapp"</span><span class="p">)</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
+<span class="n">a</span><span class="o">.</span><span class="n">getEffectiveLevel</span><span class="p">()</span> <span class="o">==</span> <span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span>
+<span class="res"># =&gt; True</span>
+
+<span class="c1"># quieten a noisy package</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"urllib3"</span><span class="p">)</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">)</span></code></pre></article><article class="card"><div class="top"><h3>Quick setup for a script</h3><button type="button" class="cp" aria-label="Copy Quick setup for a script">Copy</button></div><p>Call it once, in main. It only works the first time, unless you pass force=True.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span>
+        <span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">,</span>
+        <span class="nb">format</span><span class="o">=</span><span class="s2">"</span><span class="si">%(asctime)s</span><span class="s2"> </span><span class="si">%(levelname)s</span><span class="s2"> </span><span class="si">%(name)s</span><span class="s2">: </span><span class="si">%(message)s</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"started"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span></code></pre></article><article class="card"><div class="top"><h3>Which level to use</h3><button type="button" class="cp" aria-label="Copy Which level to use">Copy</button></div><p>The default level is WARNING, which is why info messages seem to vanish.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"levels"</span><span class="p">)</span>
+
+<span class="c1"># details for finding bugs</span>
+<span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"row = </span><span class="si">%r</span><span class="s2">"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="mi">1</span><span class="p">})</span>
+<span class="c1"># normal progress</span>
+<span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"loaded </span><span class="si">%d</span><span class="s2"> rows"</span><span class="p">,</span> <span class="mi">120</span><span class="p">)</span>
+<span class="c1"># odd, but we carry on</span>
+<span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"skipped </span><span class="si">%d</span><span class="s2"> bad rows"</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="c1"># something failed</span>
+<span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"could not write </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"out.csv"</span><span class="p">)</span>
+<span class="c1"># the program must stop</span>
+<span class="n">log</span><span class="o">.</span><span class="n">critical</span><span class="p">(</span><span class="s2">"no disk space left"</span><span class="p">)</span></code></pre></article><article class="card"><div class="top"><h3>Log an error with its traceback</h3><button type="button" class="cp" aria-label="Copy Log an error with its traceback">Copy</button></div><p>Only inside except. Log it or raise it, but not both, or it shows up twice.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">to_float</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">"bad number: </span><span class="si">%r</span><span class="s2">"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="n">to_float</span><span class="p">(</span><span class="s2">"abc"</span><span class="p">)</span>  <span class="res"># =&gt; None</span></code></pre></article><article class="card"><div class="top"><h3>Where the files go</h3><button type="button" class="cp" aria-label="Copy Where the files go">Copy</button></div><p>The config sits in one place. Every other module only asks for a logger.</p><pre tabindex="0"><code>myapp/
+    __init__.py
+    __main__.py         # calls setup_logging() once
+    logging_config.py   # the only file that configures
+    extract.py          # log = logging.getLogger(__name__)
+    load.py             # log = logging.getLogger(__name__)</code></pre></article><article class="card"><div class="top"><h3>logging_config.py</h3><button type="button" class="cp" aria-label="Copy logging_config.py">Copy</button></div><p>The config in its own file. Formatters say how it looks, handlers say where it goes, loggers say who and how much.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging.config</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_config</span><span class="p">(</span>
+    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"version"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>  <span class="c1"># always 1</span>
+        <span class="c1"># keep this</span>
+        <span class="s2">"disable_existing_loggers"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"formatters"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"plain"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"format"</span><span class="p">:</span> <span class="s2">"</span><span class="si">%(asctime)s</span><span class="s2"> </span><span class="si">%(levelname)-8s</span><span class="s2"> </span><span class="si">%(name)s</span><span class="s2">:</span><span class="si">%(lineno)d</span><span class="s2"> </span><span class="si">%(message)s</span><span class="s2">"</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">},</span>
+        <span class="s2">"handlers"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"console"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"class"</span><span class="p">:</span> <span class="s2">"logging.StreamHandler"</span><span class="p">,</span>
+                <span class="s2">"formatter"</span><span class="p">:</span> <span class="s2">"plain"</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="s2">"file"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"class"</span><span class="p">:</span> <span class="s2">"logging.handlers.RotatingFileHandler"</span><span class="p">,</span>
+                <span class="s2">"formatter"</span><span class="p">:</span> <span class="s2">"plain"</span><span class="p">,</span>
+                <span class="s2">"filename"</span><span class="p">:</span> <span class="n">folder</span> <span class="o">/</span> <span class="s2">"app.log"</span><span class="p">,</span>
+                <span class="s2">"maxBytes"</span><span class="p">:</span> <span class="mi">5_000_000</span><span class="p">,</span>
+                <span class="s2">"backupCount"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
+                <span class="s2">"encoding"</span><span class="p">:</span> <span class="s2">"utf-8"</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">},</span>
+        <span class="s2">"loggers"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"urllib3"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"level"</span><span class="p">:</span> <span class="s2">"WARNING"</span><span class="p">},</span>
+        <span class="p">},</span>
+        <span class="s2">"root"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span>
+            <span class="s2">"handlers"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"console"</span><span class="p">,</span> <span class="s2">"file"</span><span class="p">],</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">setup_logging</span><span class="p">(</span>
+    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"INFO"</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"logs"</span><span class="p">)</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">logging</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">dictConfig</span><span class="p">(</span><span class="n">build_config</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="n">folder</span><span class="p">))</span></code></pre></article><article class="card"><div class="top"><h3>__main__.py</h3><button type="button" class="cp" aria-label="Copy __main__.py">Copy</button></div><p>Set up logging first, before the real work. The level comes from outside, so you can change it without touching code.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">myapp.extract</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">myapp.logging_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">setup_logging</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">setup_logging</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"LOG_LEVEL"</span><span class="p">,</span> <span class="s2">"INFO"</span><span class="p">))</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"starting"</span><span class="p">)</span>
+    <span class="n">run</span><span class="p">()</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span></code></pre></article><article class="card"><div class="top"><h3>Config in a TOML file</h3><button type="button" class="cp" aria-label="Copy Config in a TOML file">Copy</button></div><p>For settings that change without a code release. JSON works the same way, with json.load.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging.config</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">tomllib</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">setup_logging</span><span class="p">(</span>
+    <span class="n">path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"logging.toml"</span><span class="p">),</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="n">logging</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">dictConfig</span><span class="p">(</span><span class="n">tomllib</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">))</span>
+
+
+<span class="n">setup_logging</span><span class="p">()</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">()</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="n">logging</span><span class="o">.</span><span class="n">INFO</span>
+<span class="res"># =&gt; True</span></code></pre></article><article class="card"><div class="top"><h3>logging.toml</h3><button type="button" class="cp" aria-label="Copy logging.toml">Copy</button></div><p>The same three parts as the Python version.</p><pre tabindex="0"><code><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+<span class="n">disable_existing_loggers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+
+<span class="k">[formatters.plain]</span>
+<span class="n">format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"%(levelname)s %(name)s %(message)s"</span>
+
+<span class="k">[handlers.console]</span>
+<span class="n">class</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"logging.StreamHandler"</span>
+<span class="n">formatter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"plain"</span>
+
+<span class="k">[root]</span>
+<span class="n">level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"INFO"</span>
+<span class="n">handlers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"console"</span><span class="p">]</span></code></pre></article><article class="card"><div class="top"><h3>One JSON object per line</h3><button type="button" class="cp" aria-label="Copy One JSON object per line">Copy</button></div><p>Easy to search in tools such as CloudWatch or Datadog. extra adds your own fields.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">UTC</span><span class="p">,</span> <span class="n">datetime</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">JsonFormatter</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">Formatter</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">format</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">logging</span><span class="o">.</span><span class="n">LogRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">when</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">created</span><span class="p">,</span> <span class="n">UTC</span><span class="p">)</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"time"</span><span class="p">:</span> <span class="n">when</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">levelname</span><span class="p">,</span>
+            <span class="s2">"logger"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="s2">"message"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">getMessage</span><span class="p">(),</span>
+            <span class="s2">"job_id"</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="s2">"job_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">exc_info</span><span class="p">:</span>
+            <span class="n">entry</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">formatException</span><span class="p">(</span>
+                <span class="n">record</span><span class="o">.</span><span class="n">exc_info</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+
+
+<span class="n">handler</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">StreamHandler</span><span class="p">()</span>
+<span class="n">handler</span><span class="o">.</span><span class="n">setFormatter</span><span class="p">(</span><span class="n">JsonFormatter</span><span class="p">())</span>
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"json_demo"</span><span class="p">)</span>
+<span class="n">log</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">handler</span><span class="p">)</span>
+<span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"slow query"</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"job_id"</span><span class="p">:</span> <span class="mi">42</span><span class="p">})</span></code></pre></article><article class="card"><div class="top"><h3>Test what was logged</h3><button type="button" class="cp" aria-label="Copy Test what was logged">Copy</button></div><p>caplog is built into pytest. In unittest, use with self.assertLogs().</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">skip_bad</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"skipped </span><span class="si">%d</span><span class="s2"> rows"</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_warns_about_bad_rows</span><span class="p">(</span>
+    <span class="n">caplog</span><span class="p">:</span> <span class="n">pytest</span><span class="o">.</span><span class="n">LogCaptureFixture</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">caplog</span><span class="o">.</span><span class="n">at_level</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">):</span>
+        <span class="n">skip_bad</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="s2">"skipped 3 rows"</span> <span class="ow">in</span> <span class="n">caplog</span><span class="o">.</span><span class="n">text</span></code></pre></article><article class="card"><div class="top"><h3>Why every line appears twice</h3><button type="button" class="cp" aria-label="Copy Why every line appears twice">Copy</button></div><p>Handlers add up, and messages also travel up to the root logger. Configure once, on the root only.</p><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">out</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"twice"</span><span class="p">)</span>
+<span class="c1"># keep the root out of this demo</span>
+<span class="n">log</span><span class="o">.</span><span class="n">propagate</span> <span class="o">=</span> <span class="kc">False</span>
+
+<span class="c1"># setup ran twice by mistake</span>
+<span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">StreamHandler</span><span class="p">(</span><span class="n">out</span><span class="p">))</span>
+<span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"hello"</span><span class="p">)</span>
+<span class="n">out</span><span class="o">.</span><span class="n">getvalue</span><span class="p">()</span>  <span class="res"># =&gt; 'hello\nhello\n'</span></code></pre></article></div></section><section id="testing-with-pytest"><h2>Testing with pytest</h2><p class="in">pytest is the one thing on this page you have to install. A plain assert is all you need.</p><div class="grid"><article class="card"><div class="top"><h3>Basic test</h3><button type="button" class="cp" aria-label="Copy Basic test">Copy</button></div><p>Name files test_*.py and functions test_*. Run with: pytest -q</p><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">test_makes_lower_case_words</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="k">assert</span> <span class="n">slugify</span><span class="p">(</span><span class="s2">"Hello World"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"hello-world"</span>
 
 
