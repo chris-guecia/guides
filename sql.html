@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Animated SQL guide</title>
+<meta name="description" content="Animated examples that show how SQL and PySpark work, row by row.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Manrope:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#f1f3f4);--soft:light-dark(#535c64,#a9b2ba);--line:light-dark(#101418,#8b959e);--rule:light-dark(#dcdfe1,#2c343b);--panel:light-dark(#f4f4f1,#181e24);--yel:#ffd84a;--grn:#8fdc9f;--red:#f5a3a3;--p0:light-dark(#dcebff,#1d3657);--p1:light-dark(#fbe3f3,#4a2542)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;font-weight:800;text-wrap:balance;margin:0}h2{font-size:clamp(32px,5vw,46px)}h3{font-size:24px}
+p{margin:0 0 12px;max-width:68ch}a{color:inherit}html{scroll-padding-top:76px;scroll-behavior:smooth}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}code{overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:4px}
+button,select,input{font:inherit;color:inherit}:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<style>
+header{background:var(--yel);color:#101418;padding:clamp(28px,5vw,60px) max(16px,4vw) 0;overflow:hidden}
+header h1{font-size:clamp(34px,6vw,52px);max-width:16ch}header p{margin:14px 0 0;font-size:17px;max-width:52ch}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;margin:20px 0 0;padding:0;list-style:none;font-weight:600;font-size:15px}
+.key li{display:flex;align-items:center;gap:7px}.key i{width:22px;height:22px;border:1.5px solid #101418;background:#fff}
+.key i.n{border-radius:50%;background:#101418;color:#fff;font:700 12px/19px Manrope,sans-serif;text-align:center}.key i.g{background:var(--grn)}.key i.r{background:var(--red)}.key i.f{border-width:3.5px;background:none}
+.hero{position:relative;height:clamp(210px,34vw,330px);margin-top:28px;display:flex;align-items:flex-end}
+.hero b{flex:1;margin:0 .6%;background:#101418;color:var(--yel);text-align:center;padding-top:6px;font-size:clamp(13px,2vw,18px)}
+.hero u{position:absolute;bottom:0;top:0;left:0;width:30%;border:5px solid #fff;border-bottom:0;transition:left .7s cubic-bezier(.5,0,.2,1)}
+.hero s{position:absolute;left:0;width:30%;height:0;border-top:4px solid #fff;text-decoration:none;transition:left .7s cubic-bezier(.5,0,.2,1),bottom .7s}
+.hero u span{position:absolute;left:0;top:0;text-decoration:none;color:#101418;background:#fff;padding:1px 9px;font-weight:800;white-space:nowrap;font-size:14px}
+</style>
+<header><h1>SQL, one row at a time</h1>
+<p>Every query below runs in slow motion on a tiny table, so you can see which rows it compares, keeps and combines. The animations loop. Pause one to step through it.</p>
+<ul class="key"><li><i class="n">1</i>Current row</li><li><i class="g"></i>Match or kept</li><li><i class="r"></i>No match or dropped</li><li><i class="f"></i>Window the function can see</li></ul>
+<div class="hero" id="hero" role="img" aria-label="Bars with a three-bar window sliding across them, showing the moving average"></div></header>
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);max-width:1300px;margin:auto}
+nav.side{display:none}
+.jump{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--rule);padding:8px max(16px,4vw)}
+.jump select{width:100%;height:44px;font-size:16px;font-weight:700;border:1.5px solid var(--line);background:var(--bg);border-radius:6px;padding:0 10px}
+main{padding:0 max(16px,4vw) 60px}
+@media(min-width:1000px){.jump{display:none}.wrap{grid-template-columns:250px minmax(0,1fr)}nav.side{display:block;position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 8px 40px 24px;border-right:1px solid var(--rule);font-size:14px}html{scroll-padding-top:20px}main{padding:0 40px 60px}}
+.side b{display:block;margin:18px 0 4px;font-size:15px}.side a{display:block;padding:4px 10px;text-decoration:none;color:var(--soft);line-height:1.35;border-radius:5px}.side a:hover{color:var(--ink)}.side a.on{background:var(--yel);color:#101418;font-weight:700}
+.chap{padding:56px 0 4px}.chap p{font-size:17px;margin-top:14px}
+.les{padding:34px 0 40px;border-bottom:1px solid var(--rule)}
+.les .q{color:var(--soft);margin:6px 0 16px;font-size:17px}
+pre.sql{margin:0;background:light-dark(#101418,#20272e);color:#f1f3f4;border-radius:8px 8px 0 0;padding:14px 0;overflow-x:auto;font-size:13.5px;line-height:1.65}
+pre.sql span.l{display:block;width:max-content;min-width:100%;padding:0 16px;border-left:4px solid transparent;transition:background .25s}
+pre.sql .l.on{background:#3a3515;border-color:var(--yel)}pre.sql b{color:var(--yel);font-weight:700}pre.sql i{color:#8fdc9f;font-style:normal}pre.sql em{color:#a9b2ba}
+pre.alt{border-radius:8px}
+.stage{border:1.5px solid var(--line);border-radius:0 0 8px 8px;margin-bottom:18px;background:var(--bg)}
+.sc{overflow-x:auto;padding:16px 12px 14px}.scene{position:relative;display:flex;flex-wrap:wrap;gap:18px 22px;justify-content:center;width:max-content;min-width:100%;max-width:100%}
+.res{flex-basis:100%;display:flex;justify-content:center}
+.tb{position:relative}.tb.bg{padding-left:30px}
+.tb table{border-collapse:collapse;font-size:14px;line-height:1.2}
+.tb caption{font-weight:700;padding-bottom:6px;font-size:14px}
+.tb th,.tb td{border:1.2px solid var(--line);padding:7px 8px;text-align:left;white-space:nowrap;height:32px}
+.tb th{font-weight:800;background:var(--panel)}.tb td{transition:background .25s,opacity .25s}
+td.p0{background:var(--p0)}td.p1{background:var(--p1)}
+td.y{background:var(--yel);color:#101418}td.g{background:var(--grn);color:#101418}td.r{background:var(--red);color:#101418}td.x{opacity:.35;text-decoration:line-through}
+td.nul{font-style:italic;color:var(--soft)}td.nul:is(.y,.g,.r){color:#101418}
+td.pop{animation:pop .5s}@keyframes pop{0%{background:var(--yel);color:#101418;transform:scale(1.12)}}
+.bdg{position:absolute;left:0;width:24px;height:24px;border-radius:50%;background:var(--yel);color:#101418;font:800 13px/24px Manrope,sans-serif;text-align:center;transition:top .35s;opacity:0}
+.box{position:absolute;border:3.5px solid var(--ink);border-radius:3px;transition:all .4s cubic-bezier(.5,0,.2,1);pointer-events:none;opacity:0}
+.fly{position:absolute;z-index:3;background:var(--grn);color:#101418;font-size:14px;font-weight:700;padding:5px 10px;border-radius:4px;pointer-events:none;white-space:nowrap}
+.cap{margin:0;max-width:none;padding:10px 14px;min-height:4.6em;border-top:1px solid var(--rule);font-weight:600;line-height:1.45}
+.ctl{display:flex;align-items:center;gap:6px;padding:4px 8px;border-top:1px solid var(--rule)}
+.ctl button{min-width:44px;height:44px;border:0;background:none;border-radius:6px;font-weight:700;font-size:14px;cursor:pointer;padding:0 8px}.ctl button:hover{background:var(--panel)}
+.ctl .pp{min-width:66px;background:var(--ink);color:var(--bg);height:36px}.ctl .pp:hover{background:var(--soft)}
+.ctl input{flex:1;accent-color:var(--ink);height:44px;width:40px}
+.les ul{padding-left:20px;margin:0 0 12px;max-width:68ch}.les li{margin:5px 0}
+.les h4{margin:22px 0 8px;font-size:17px}.les pre.alt+p{margin-top:12px}
+.flow{display:flex;flex-wrap:wrap;gap:8px 0;margin:16px 0;padding:0;list-style:none;font:700 13px "JetBrains Mono",monospace}.flow li{padding:9px 20px 9px 22px;background:var(--panel);clip-path:polygon(0 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,0 100%,11px 50%);margin-right:-3px}.flow li.hot{background:var(--yel);color:#101418}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 14px}.pick label{font-weight:700;font-size:14px}.pick select{display:block;width:100%;height:44px;font-size:16px;margin-top:4px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);padding:0 8px}
+footer{padding:28px max(16px,4vw);background:var(--yel);color:#101418;font-size:15px}
+.setup{padding:44px 0 0}.setup h2{font-size:26px}.setup p{margin:12px 0}
+.ch{border-radius:3px;padding:1px 2px;transition:background .25s}.ch.y{background:var(--yel);color:#101418}.ch.g{background:var(--grn);color:#101418}.ch.r{background:var(--red);color:#101418}
+/* claw machine */
+.rig{padding-top:66px}.rail{position:absolute;left:0;right:0;top:0;height:7px;background:var(--ink);border-radius:4px}
+.rigs .tb td{height:40px}.rigs .tb :is(td,th){text-align:center}
+.claw{position:absolute;top:4px;width:0;display:flex;flex-direction:column;align-items:center;z-index:2;pointer-events:none}
+.claw i{width:3px;flex:none;background:var(--ink);transition:height .6s cubic-bezier(.45,0,.3,1)}
+.claw em{flex:none;width:20px;height:16px;background:var(--yel);border:1.5px solid #101418;border-radius:4px;color:#101418;font:800 11px/13px Manrope,sans-serif;text-align:center;z-index:1}
+.claw svg{flex:none;height:36px;overflow:visible;transform:scaleX(1.1) translateY(-7px);transform-origin:50% 0;transition:transform .3s .1s}
+.claw path{fill:none;stroke:var(--soft);stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}.claw.act path{stroke:var(--ink)}.claw .tip{opacity:0;transition:opacity .15s .3s}
+.claw.shut svg{transform:none}.claw.shut .tip{opacity:1}
+.claw b{position:absolute;bottom:9px;background:var(--grn);color:#101418;font-size:12px;line-height:18px;padding:0 4px;border-radius:3px;white-space:nowrap}.claw b:empty{display:none}
+@media(max-width:600px){.sc{padding:14px 6px}.scene{gap:14px 8px}.tb.bg{padding-left:26px}.tb table{font-size:13px}.tb th,.tb td{padding:6px 4px}.bdg{width:22px}.rigs{--cp:7px}.rigs .tb table{font-size:12px}.rigs .tb th,.rigs .tb td{padding:5px 4px}}
+</style>
+<div class="jump"><select id="jump" aria-label="Jump to an example"></select></div>
+<div class="wrap"><nav class="side" id="side" aria-label="Examples"></nav><main id="main"></main></div>
+<footer>All tables are made-up sample data. The teaching approach is inspired by The Data School's <a href="https://dataschool.com/how-to-teach-people-sql/how-window-functions-work/">How to Teach People SQL</a>; the examples, text and animations here are original.</footer>
+<script>
+// Each lesson: {id,title,q,sql,go(),note,alt}. go() records frames for the player.
+const blank=(n,c)=>Array.from({length:n},()=>Array(c).fill(''));
+const num=x=>typeof x==='number'?(Number.isInteger(x)?String(x):x.toFixed(1)):x;
+const sum=a=>a.reduce((s,x)=>s+ +x,0);
+// Recorder. Tables are [id,title,cols,rows]. Marks: y current, g match, r miss, x dropped.
+function F(...ts){
+  const v={},fr=[];ts.forEach(t=>v[t[0]]=t[3].map(r=>r.map(String)));
+  return{T:ts.map(([id,title,cols])=>({id,title,cols})),fr,v,base:{},
+    put(t,r,vals,c=0){vals.forEach((x,k)=>v[t][r][c+k]=String(num(x)))},
+    say(cap,o={}){fr.push({cap,ms:1900,m:{},b:{},L:[],...o,base:{...this.base},v:JSON.parse(JSON.stringify(v))})}};
+}
+const CU=[['Ana','Rome'],['Ben','Oslo'],['Cleo','Lima'],['Dev','Cairo']];
+const OR=[['Ana','latte'],['Ana','mocha'],['Cleo','tea'],['Gus','bagel']];
+
+function join(kind){
+  const filt=kind==='semi'||kind==='anti',R=kind==='right';
+  const n={inner:3,left:5,right:4,full:6,semi:2,anti:2}[kind],rc=filt?['name','city']:['name','city','customer','item'];
+  const f=F(['a','customers',['name','city'],CU],['b','orders',['customer','item'],OR],['r','result',rc,blank(n,rc.length)]);
+  const on=filt?[5]:[3],jl=filt?[2]:[2];let k=0;const seen=new Set;
+  const [o,i,O,I]=R?['b','a',OR,CU]:['a','b',CU,OR];
+  f.say(R?'Start from the right table, <b>orders</b>. Every one of its rows must survive.':'Start from the left table, <b>customers</b>, and take one row at a time.',{L:R?[2]:[1]});
+  O.forEach((x,p)=>{
+    let hit=0,stop=0;
+    I.forEach((y,q)=>{ if(stop)return;
+      const ok=x[0]===y[0],c=ok?'g':'r';
+      f.say(ok?`${x[0]} = ${y[0]}. <b>Match.</b>`:`${x[0]} ≠ ${y[0]}. No match, keep looking.`,{ms:ok?1100:650,b:{[o]:p},m:{[`${o}.${p}.0`]:c,[`${i}.${q}.0`]:c},L:on});
+      if(!ok)return;hit++;seen.add(q);
+      if(kind==='semi'){f.put('r',k,x);stop=1;f.say(`One match is enough. Keep ${x[0]} once and <b>stop looking</b>. No order columns are added.`,{b:{a:p},m:{[`a.${p}`]:'g',[`r.${k}`]:'g'},L:jl,fly:[[`a.${p}`],`r.${k}`]});k++;}
+      else if(kind==='anti'){stop=1;f.base[`a.${p}`]='x';f.say(`${x[0]} has an order, so ${x[0]} is <b>thrown out</b>.`,{b:{a:p},m:{[`a.${p}`]:'r'},L:jl});}
+      else{const [l,r]=R?[y,x]:[x,y];f.put('r',k,[...l,...r]);
+        f.say(hit>1?`${x[0]} matched <b>again</b>, so ${x[0]} appears in a second result row.`:'Glue the two rows together and add them to the result.',{b:{[o]:p},m:{[`${o}.${p}`]:'g',[`${i}.${q}`]:'g',[`r.${k}`]:'g'},L:[0],fly:[[`${o}.${p}`,`${i}.${q}`],`r.${k}`]});k++;}
+    });
+    if(!hit){
+      if(kind==='inner')f.say(`${x[0]} matched nothing, so an inner join <b>drops</b> the row.`,{b:{a:p},m:{[`a.${p}`]:'r'},L:jl});
+      else if(kind==='semi')f.say(`${x[0]} has no order, so the row is <b>dropped</b>.`,{b:{a:p},m:{[`a.${p}`]:'r'},L:jl});
+      else if(kind==='anti'){f.put('r',k,x);f.say(`Checked every order and found none for ${x[0]}. <b>Keep the row.</b>`,{b:{a:p},m:{[`a.${p}`]:'g',[`r.${k}`]:'g'},L:jl,fly:[[`a.${p}`],`r.${k}`]});k++;}
+      else{f.put('r',k,R?['NULL','NULL',...x]:[...x,'NULL','NULL']);
+        f.say(`${x[0]} matched nothing, but this row must be kept. The other table's columns become <b>NULL</b>.`,{b:{[o]:p},m:{[`${o}.${p}`]:'y',[`r.${k}`]:'y'},L:jl,fly:[[`${o}.${p}`],`r.${k}`]});k++;}
+    }
+  });
+  if(kind==='full')OR.forEach((y,q)=>{const s=seen.has(q);
+    if(!s)f.put('r',k,['NULL','NULL',...y]);
+    f.say(s?`Second pass, over orders: this ${y[0]} row was already matched.`:`The ${y[0]} order was never matched. Add it with <b>NULL</b> customer columns.`,{ms:s?900:2100,b:{b:q},m:{[`b.${q}`]:s?'g':'y',...(!s&&{[`r.${k}`]:'y'})},L:jl,fly:s?null:[[`b.${q}`],`r.${k}`]});if(!s)k++;});
+  f.say({inner:'Done. Ben, Dev and Gus are gone: none had a partner.',left:'Done. All four customers are here. Gus is not, because he only exists on the right.',right:'Done. All four orders are here, with or without a known customer.',full:'Done. Nothing from either table was lost.',semi:'Done. Ana is listed once even though she has two orders.',anti:'Done. These are the customers who never ordered.'}[kind],{ms:3200});
+  return f;
+}
+const jsql=k=>`SELECT *\nFROM customers c\n${k} orders o\n  ON c.name = o.customer;`;
+
+function union(all){
+  const A=[['Ana','Rome'],['Ben','Oslo'],['Cleo','Lima']],B=[['Cleo','Lima'],['Dev','Cairo']];
+  const f=F(['a','online_buyers',['name','city'],A],['b','store_buyers',['name','city'],B],['r','result',['name','city'],blank(all?5:4,2)]);let k=0;const seen=[];
+  [['a',A,0],['b',B,3]].forEach(([t,X,l])=>X.forEach((x,p)=>{
+    const d=seen.indexOf(x[0]);
+    if(!all&&d>=0)return f.say(`${x.join(', ')} is <b>already in the result</b>. UNION skips the duplicate.`,{ms:2500,b:{[t]:p},m:{[`${t}.${p}`]:'r',[`r.${d}`]:'r'},L:[2]});
+    f.put('r',k,x);seen.push(x[0]);
+    f.say(all&&d>=0?`Another ${x[0]}. UNION ALL never checks, so the duplicate <b>stays</b>.`:`${t==='a'?'First':'Second'} query: add ${x[0]} to the bottom of the stack.`,{ms:1300,b:{[t]:p},m:{[`${t}.${p}`]:'g',[`r.${k}`]:'g'},L:[l,l+1],fly:[[`${t}.${p}`],`r.${k}`]});k++;
+  }));
+  f.say(all?'Done. 3 rows + 2 rows = 5 rows, always.':'Done. 5 rows went in and 4 distinct rows came out.',{ms:3000});return f;
+}
+
+const OD=[['Ana','CA','LA',30],['Ben','CA','SF',50],['Cleo','NY','NYC',20],['Dev','CA','LA',40],['Eli','NY','NYC',80]];
+const ODN=OD.map(r=>r[0]==='Cleo'?['Cleo','NY','NYC','NULL']:r);
+// fn: count* | count | sum | avg. key: indexes of GROUP BY columns.
+function agg({cols,key=[],fn,data=OD,out,Lg=[2],Ls=[0],having}){
+  const N=['customer','state','city','spend'],G=[];data.forEach(r=>{const s=key.map(i=>r[i]).join();if(!G.includes(s))G.push(s)});
+  const f=F(['a','orders',cols.map(i=>N[i]),data.map(r=>cols.map(i=>r[i]))],['r','result',[...key.map(i=>N[i]),out],blank(G.length,key.length+1)]);
+  const acc=G.map(()=>[]),kc=key.length,vc=cols.indexOf(3);
+  data.forEach((r,p)=>{
+    const g=key.map(i=>r[i]).join(),q=G.indexOf(g),isNew=!f.v.r[q].some(Boolean),nul=r[3]==='NULL',skip=nul&&fn!=='count*';
+    if(isNew&&kc){f.put('r',q,key.map(i=>r[i]));f.say(`New group: <b>${g.replace(',',', ')}</b>. Give it its own result row.`,{ms:1300,b:{a:p},m:{[`a.${p}`]:'y',[`r.${q}`]:'y'},L:Lg});}
+    if(!skip)acc[q].push(+r[3]);
+    const a=acc[q],show=fn[0]==='c'?a.length:fn==='sum'?a.join('+'):`(${a.join('+')})/${a.length}`;
+    f.put('r',q,[show],kc);
+    const m={[`a.${p}`]:skip?'r':'y',[`r.${q}.${kc}`]:skip?'r':'g'};
+    f.say(skip?`${r[0]}'s spend is NULL, so <b>it is not counted</b>.`:fn==='count*'&&nul?`Spend is NULL, but the <b>row</b> exists, so COUNT(*) still counts it.`:fn[0]==='c'?`Count this row${kc?` in ${g.replace(',',', ')}`:''}: ${a.length} so far.`:fn==='sum'?`Add ${r[3]}${kc?` to ${g}`:''}.`:`Add ${r[3]} to ${g}'s sum, and 1 to its row count.`,{ms:skip||nul?2400:1300,b:{a:p},m,L:Ls});
+  });
+  if(fn==='sum'||fn==='avg'){G.forEach((g,q)=>f.put('r',q,[sum(acc[q])/(fn==='avg'?acc[q].length:1)],kc));f.say(fn==='avg'?'Now divide each sum by its count.':'Now add them up.',{L:Ls,m:Object.fromEntries(G.map((g,q)=>[`r.${q}.${kc}`,'g']))});}
+  if(having)G.forEach((g,q)=>{const t=sum(acc[q]),ok=t>having;if(!ok)f.base[`r.${q}`]='x';f.say(`HAVING checks the finished group: ${g} total ${t} &gt; ${having}? <b>${ok?'Yes, keep it.':'No, drop the whole group.'}</b>`,{ms:2400,L:[3],m:{[`r.${q}`]:ok?'g':'r'}})});
+  f.say(having?'Done. One group survives.':kc?`Done. ${data.length} rows became ${G.length}, one per group.`:`Done. ${data.length} rows collapsed into one.`,{ms:3000});return f;
+}
+
+const S3=OD.map(r=>[r[0],r[1],r[3]]),c3=['customer','state','spend'];
+function sub(kind){
+  const cte=kind==='cte',f=F(['a','orders',['state','spend'],OD.map(r=>[r[1],r[3]])],['t',cte?'CTE: totals':'subquery: t',['state','total'],blank(2,2)],['r','result',cte?['state','total']:['avg_total'],blank(1,cte?2:1)]);
+  const Li=cte?[1,2,3]:[2,3,4],acc={CA:[],NY:[]},G=['CA','NY'];
+  f.say(cte?'The CTE runs first and gets a name: <b>totals</b>.':'Work from the inside out. The <b>inner query</b> runs first.',{L:Li});
+  OD.forEach((r,p)=>{const q=G.indexOf(r[1]);acc[r[1]].push(r[3]);f.put('t',q,[r[1],acc[r[1]].join('+')]);f.say(`Inner query: add ${r[3]} to ${r[1]}.`,{ms:1000,b:{a:p},m:{[`a.${p}`]:'y',[`t.${q}`]:'g'},L:Li})});
+  f.put('t',0,[120],1);f.put('t',1,[100],1);f.say(cte?'<b>totals</b> now behaves like a table.':'The subquery is finished. Its result now behaves like a table named <b>t</b>.',{m:{'t.0':'g','t.1':'g'},L:Li});
+  if(cte){f.put('r',0,['CA',120]);f.say('Main query: CA total 120 &gt; 110. Keep it.',{b:{t:0},m:{'t.0':'g','r.0':'g'},L:[5,6,7],fly:[['t.0'],'r.0']});f.say('Main query: NY total 100 is not over 110. Drop it.',{b:{t:1},m:{'t.1':'r'},L:[5,6,7]});}
+  else{f.put('r',0,['(120+100)/2']);f.say('The <b>outer query</b> reads t and averages its two rows.',{ms:2400,m:{'t.0.1':'y','t.1.1':'y','r.0':'y'},L:[0,1],fly:[['t.0','t.1'],'r.0']});f.put('r',0,[110]);}
+  f.say(cte?'Done. The logic reads from top to bottom.':'Done. The average state total is 110.',{ms:3000,m:{'r.0':'g'}});return f;
+}
+function subWhere(kind){
+  const st={max:['avg'],in:['customer'],err:['customer']}[kind],V=[['Ben'],['Eli']];
+  const f=kind==='max'?F(['a','orders',c3,S3],['t','subquery',['avg'],blank(1,1)],['r','result',c3,blank(2,3)]):F(['a','orders',c3,S3],['t','vips',st,V],['r','result',c3,blank(kind==='err'?1:2,3)]);
+  const Ls=kind==='max'?[3,4]:[3,4];let k=0;
+  if(kind==='max'){f.say('The subquery in parentheses runs <b>once</b>, before any row is tested.',{L:Ls,m:Object.fromEntries(S3.map((r,i)=>[`a.${i}.2`,'y']))});f.put('t',0,[44]);f.say('(30+50+20+40+80) / 5 = <b>44</b>. The query is now simply <code>WHERE spend > 44</code>.',{ms:2600,L:Ls,m:{'t.0':'g'}});}
+  else f.say('The subquery returns a <b>list of two values</b>: Ben and Eli.',{ms:2300,L:Ls,m:{'t.0':'y','t.1':'y'}});
+  if(kind==='err'){f.say('Is Ana equal to… Ben and Eli? <code>=</code> can compare with <b>one</b> value only.',{ms:2600,b:{a:0},m:{'a.0.0':'r','t.0':'r','t.1':'r'},L:[2]});f.put('r',0,['ERROR','','']);f.say('<b>Error.</b> The subquery returned more than one row, so the database stops.',{ms:3600,b:{a:0},m:{'a.0.0':'r','t.0':'r','t.1':'r','r.0':'r'},L:[2,3,4]});return f;}
+  S3.forEach((r,p)=>{
+    if(kind==='max'){const ok=r[2]>44;if(ok)f.put('r',k,r);f.say(`${r[0]}: ${r[2]} &gt; 44? <b>${ok?'Yes, keep.':'No, drop.'}</b>`,{ms:1500,b:{a:p},m:{[`a.${p}`]:ok?'g':'r','t.0':ok?'g':'r',...(ok&&{[`r.${k}`]:'g'})},L:[2],fly:ok?[[`a.${p}`],`r.${k}`]:null});if(ok)k++;}
+    else{let hit=0;V.forEach((x,q)=>{if(hit)return;hit=x[0]===r[0];f.say(`Is ${r[0]} = ${x[0]}? ${hit?'<b>Yes.</b>':'No.'}`,{ms:hit?1000:750,b:{a:p},m:{[`a.${p}.0`]:hit?'g':'r',[`t.${q}`]:hit?'g':'r'},L:[2]})});
+      if(hit){f.put('r',k,r);f.say(`${r[0]} is in the list. Keep the row.`,{ms:1500,b:{a:p},m:{[`a.${p}`]:'g',[`r.${k}`]:'g'},L:[0],fly:[[`a.${p}`],`r.${k}`]});k++;}}
+  });
+  f.say(kind==='max'?'Done. Two orders beat the average.':'Done. Only orders from the list remain.',{ms:3000});return f;
+}
+function corr(){
+  const f=F(['a','orders',c3,S3],['t','subquery',['avg'],blank(1,1)],['r','result',c3,blank(2,3)]);let k=0;
+  S3.forEach((r,p)=>{
+    const m={[`a.${p}.1`]:'y'},w=S3.filter(x=>x[1]===r[1]).map(x=>x[2]);S3.forEach((x,i)=>{if(x[1]===r[1])m[`a.${i}.2`]='y'});
+    const av=sum(w)/w.length;f.put('t',0,[av]);f.say(`For ${r[0]}, <b>re-run the subquery</b> for ${r[1]}: (${w.join('+')})/${w.length} = ${av}.`,{ms:2000,b:{a:p},m:{...m,'t.0':'y'},L:[3,4,5]});
+    const ok=r[2]>av;if(ok)f.put('r',k,r);f.say(`${r[2]} &gt; ${av}? <b>${ok?'Yes, keep.':'No, drop.'}</b>`,{ms:1500,b:{a:p},m:{[`a.${p}`]:ok?'g':'r','t.0':ok?'g':'r',...(ok&&{[`r.${k}`]:'g'})},L:[2],fly:ok?[[`a.${p}`],`r.${k}`]:null});if(ok)k++;
+  });f.say('Done. Each order was compared with its own state.',{ms:3000});return f;
+}
+// br: [line, test(row), text(row), output]
+function cas({title,cols,rows,out,br,els,elL}){
+  const n=cols.length,f=F(['w',title,[...cols,out],rows.map(r=>[...r,''])]);
+  f.say(`CASE adds a <b>new column</b>. It does not change the originals.`,{L:[1]});
+  rows.forEach((r,p)=>{let done=0;
+    br.forEach(([l,t,s,o])=>{if(done)return;done=t(r);if(done)f.put('w',p,[o],n);f.say(done?`${s(r)}? <b>Yes.</b> Write "${o}" and skip the remaining checks.`:`${s(r)}? No. Go to the next line.`,{ms:done?1600:1100,b:{w:p},m:{[`w.${p}.${n-1}`]:done?'g':'r',...(done&&{[`w.${p}.${n}`]:'g'})},L:[l]})});
+    if(!done){f.put('w',p,[els?els:'NULL'],n);f.say(els?`Nothing matched, so ELSE writes "${els}".`:'Nothing matched and there is no ELSE, so the value is <b>NULL</b>.',{ms:1700,b:{w:p},m:{[`w.${p}.${n}`]:'y'},L:[elL]});}
+  });f.say('Done. Every row got exactly one answer.',{ms:3000});return f;
+}
+// Window functions. outs: {name,fr(i)->[a,z],val(i,a,z),cap(i,a,z),bc: boxed column,L}
+function win({title='daily',cols,rows,outs,part,shuf,Lp=[],Lo=[],end='Done. Every original row is still here.'}){
+  const n=cols.length,f=F(['w',title,[...cols,...outs.map(o=>o.name)],rows.map(r=>[...r,...outs.map(()=>'')])]);
+  if(shuf){shuf.forEach((s,i)=>f.put('w',i,rows[s]));f.say('Rows are stored in no particular order.',{ms:1500});rows.forEach((r,i)=>f.put('w',i,r));f.say(part!=null?'Group by the partition, then sort <b>inside each one</b>.':'<b>ORDER BY</b> inside OVER lines the rows up first.',{L:[...Lp,...Lo]});}
+  if(part!=null){const ks=[...new Set(rows.map(r=>r[part]))];rows.forEach((r,i)=>f.base[`w.${i}`]='p'+ks.indexOf(r[part]));f.say(`<b>PARTITION BY</b> splits the table into ${ks.length} separate windows: ${ks.join(' and ')}.`,{ms:2200,L:Lp});}
+  rows.forEach((r,i)=>outs.forEach((o,k)=>{
+    const [a,z]=o.fr(i),ok=a<=z&&z>=0&&a<rows.length,box=ok?{t:'w',a,z,c:o.bc??n-1}:null;
+    if(outs.length<2&&o.move)f.say(o.move(i,a,z),{ms:950,b:{w:i},box,L:o.L||[]});
+    f.put('w',i,[o.val(i,a,z)],n+k);f.say(o.cap(i,a,z),{ms:1800,b:{w:i},box,m:{[`w.${i}.${n+k}`]:'g'},L:o.L||[]});
+  }));f.say(end,{ms:3000});return f;
+}
+const D=[[1,10],[2,30],[3,20],[4,40],[5,50],[6,30]],dc=['day','sales'],
+ SH=[['North',1,10],['North',2,30],['North',3,20],['South',1,40],['South',2,50],['South',3,30]],sc=['shop','day','sales'];
+const ps=(i)=>[i<3?0:3,i<3?2:5];
+const plus=(R,a,z,c)=>R.slice(a,z+1).map(r=>r[c]);
+const oSum=(R,c,name,fr,L,move)=>({name,fr,L,move,val:(i,a,z)=>sum(plus(R,a,z,c)),cap:(i,a,z)=>a===z?`Only one row in the window: <b>${R[a][c]}</b>.`:`${plus(R,a,z,c).join(' + ')} = <b>${sum(plus(R,a,z,c))}</b>`});
+const oAvg=(R,c,name,fr,L,move)=>({name,fr,L,move,val:(i,a,z)=>sum(plus(R,a,z,c))/(z-a+1),cap:(i,a,z)=>a===z?`Only one row available, so the average is <b>${R[a][c]}</b>.`:`(${plus(R,a,z,c).join(' + ')}) / ${z-a+1} = <b>${num(sum(plus(R,a,z,c))/(z-a+1))}</b>`});
+const PL=[['Ana',95],['Ben',90],['Cleo',90],['Dev',85],['Eli',80]];
+
+function topn(){
+  const R=[['North','latte',40],['North','mocha',25],['North','tea',10],['South','tea',35],['South','latte',30],['South','mocha',5]];
+  const f=F(['w','menu',['shop','item','sold','rn'],R.map(r=>[...r,''])],['r','result',['shop','item','sold','rn'],blank(4,4)]);let k=0;
+  R.forEach((r,i)=>f.base[`w.${i}`]=i<3?'p0':'p1');f.say('Split by shop and sort each shop by sold, highest first.',{L:[3,4]});
+  R.forEach((r,i)=>{f.put('w',i,[i%3+1],3);f.say(i===3?'New partition, so the count <b>restarts at 1</b>.':`Number the row: <b>${i%3+1}</b>.`,{ms:1000,b:{w:i},box:{t:'w',a:i<3?0:3,z:i,c:2},m:{[`w.${i}.3`]:'g'},L:[2,3,4]})});
+  R.forEach((r,i)=>{const ok=i%3<2;if(ok)f.put('r',k,[...r,i%3+1]);else f.base[`w.${i}`]='x';f.say(`Outer query: rn ${i%3+1} &le; 2? <b>${ok?'Keep.':'Drop.'}</b>`,{ms:1200,b:{w:i},m:{[`w.${i}`]:ok?'g':'r',...(ok&&{[`r.${k}`]:'g'})},L:[9],fly:ok?[[`w.${i}`],`r.${k}`]:null});if(ok)k++;});
+  f.say('Done. The two best sellers from each shop.',{ms:3000});return f;
+}
+const peek=(R,c,d,name,L,def='NULL',lo=()=>0,hi=()=>R.length-1)=>({name,L,bc:c,fr:i=>{const j=i+d;return j<lo(i)||j>hi(i)?[1,0]:[j,j]},
+  val:(i,a,z)=>a>z?def:R[a][c],cap:(i,a,z)=>a>z?`There is no row ${Math.abs(d)} ${d<0?'back':'ahead'}, so the answer is <b>${def}</b>.`:`Look ${Math.abs(d)} row${Math.abs(d)>1?'s':''} ${d<0?'back':'ahead'} and copy <b>${R[a][c]}</b>.`});
+
+function multiCte(){
+  const X=[['Ana','CA',30],['Ben','CA',60],['Cleo','NY',90],['Dev','CA',40],['Fay','CA',70]],cs=['customer','spend'];
+  const f=F(['a','orders',c3,X],['b','CTE 1: ca_orders',cs,blank(4,2)],['d','CTE 2: average',['avg_spend'],blank(1,1)],['e','CTE 3: big_orders',cs,blank(2,2)],['r','result',cs,blank(2,2)]);
+  f.say('Three named steps, separated by commas. Start with the first, <b>ca_orders</b>.',{L:[0,1,2,3,4]});let k=0;const ca=[],big=[];
+  X.forEach((x,p)=>{const ok=x[1]==='CA',y=[x[0],x[2]];if(ok){f.put('b',k,y);ca.push(y)}f.say(ok?`${x[0]} is in CA. Copy the row into ca_orders.`:`${x[0]} is in NY. Leave the row out.`,{ms:1100,b:{a:p},m:{[`a.${p}`]:ok?'g':'r',...(ok&&{[`b.${k}`]:'g'})},L:[1,2,3],fly:ok?[[`a.${p}`],`b.${k}`]:null});if(ok)k++});
+  f.put('d',0,[50]);f.say('<b>average</b> reads from <b>ca_orders</b>, not from orders: (30+60+40+70) / 4 = 50.',{ms:2800,m:{'b.0.1':'y','b.1.1':'y','b.2.1':'y','b.3.1':'y','d.0':'g'},L:[5,6,7],fly:[['b.1'],'d.0']});
+  k=0;ca.forEach((y,p)=>{const ok=y[1]>50;if(ok){f.put('e',k,y);big.push(y)}f.say(`<b>big_orders</b> uses both earlier steps: ${y[1]} &gt; 50? <b>${ok?'Yes, keep.':'No, drop.'}</b>`,{ms:1700,b:{b:p},m:{[`b.${p}`]:ok?'g':'r','d.0':'y',...(ok&&{[`e.${k}`]:'g'})},L:[9,10,11,12,13],fly:ok?[[`b.${p}`],`e.${k}`]:null});if(ok)k++});
+  [big[1],big[0]].forEach((y,i)=>f.put('r',i,y));f.say('The main query reads only the last step and sorts it.',{ms:2200,m:{'e.0':'y','e.1':'y','r.0':'g','r.1':'g'},L:[15,16,17],fly:[['e.0','e.1'],'r.0']});
+  f.say('Done. Cleo spent the most, but the first step had already removed her.',{ms:3200});return f;
+}
+function recCount(){
+  const f=F(['t','rows from the last pass',['n'],blank(1,1)],['r','numbers',['n'],blank(5,1)]);
+  f.put('t',0,[1]);f.put('r',0,[1]);f.say('The <b>anchor</b> runs once and supplies the first row.',{ms:2300,m:{'t.0':'g','r.0':'g'},L:[1]});
+  for(let n=1;n<5;n++){f.say(`Pass ${n+1}: the query reads its own last row. Is ${n} &lt; 5? <b>Yes.</b>`,{ms:1500,m:{'t.0':'y',[`r.${n-1}`]:'y'},L:[4,5]});f.put('r',n,[n+1]);f.put('t',0,[n+1]);f.say(`${n} + 1 = <b>${n+1}</b>. Add it, and it becomes the input for the next pass.`,{ms:1500,b:{r:n},m:{[`r.${n}`]:'g','t.0':'g'},L:[2,3],fly:[[`r.${n-1}`],`r.${n}`]})}
+  f.say('Is 5 &lt; 5? <b>No.</b> This pass produces no rows, and that is what stops the loop.',{ms:2800,m:{'t.0':'r','r.4':'r'},L:[5]});f.say('Done. Five rows from a query with no table.',{ms:3000,L:[7]});return f;
+}
+function recTeam(){
+  const X=[[1,'Mia','NULL'],[2,'Raj',1],[3,'Zoe',1],[4,'Tom',2],[5,'Ivy',4]];
+  const f=F(['a','staff',['id','name','boss_id'],X],['t','last pass',['id','name'],blank(2,2)],['r','team',['id','name','level'],blank(5,3)]);let k=0,last=[X[0]],lv=1;
+  const load=R=>[0,1].forEach(i=>f.put('t',i,R[i]?[R[i][0],R[i][1]]:['','']));
+  f.put('r',k++,[1,'Mia',1]);load(last);f.say('<b>Anchor:</b> find the person with no boss. Mia is level 1.',{ms:2300,b:{a:0},m:{'a.0':'g','r.0':'g','t.0':'g'},L:[1,2,3],fly:[['a.0'],'r.0']});
+  while(last.length){lv++;const nx=X.filter(x=>last.some(l=>l[0]===x[2])),who=last.map(l=>l[1]).join(' or '),mt={};last.forEach((l,i)=>mt[`t.${i}`]='y');
+    if(!nx.length){f.say(`Pass ${lv}: does anyone report to ${who}? <b>No rows</b>, so the loop stops.`,{ms:2800,m:{'t.0':'r'},L:[6,7]});break}
+    f.say(`Pass ${lv}: who reports to ${who}?`,{ms:1500,m:mt,L:[6,7]});
+    nx.forEach(x=>{const p=X.indexOf(x),q=last.findIndex(l=>l[0]===x[2]);f.put('r',k,[x[0],x[1],lv]);f.say(`${x[1]}'s boss_id is ${x[2]}, which is ${last[q][1]}. Add ${x[1]} at level <b>${lv}</b>.`,{ms:1700,b:{a:p},m:{[`a.${p}`]:'g',[`t.${q}`]:'g',[`r.${k}`]:'g'},L:[5,6,7],fly:[[`a.${p}`],`r.${k}`]});k++});
+    last=nx;load(last);f.say(`${last.map(l=>l[1]).join(' and ')} become${last.length>1?'':'s'} the input for the next pass.`,{ms:1500,m:Object.fromEntries(last.map((l,i)=>[`t.${i}`,'g'])),L:[7]});}
+  f.say('Done. The whole tree, however deep it goes.',{ms:3000,L:[9]});return f;
+}
+function coal(){
+  const R=[['Ana','555-0101','ana@x.co'],['Ben','NULL','ben@x.co'],['Cleo','555-0103','NULL'],['Dev','NULL','NULL']],f=F(['w','people',['name','phone','email','contact'],R.map(r=>[...r,''])]);
+  f.say('COALESCE reads its list from left to right and takes the <b>first value that is not NULL</b>.',{ms:2500,L:[1,2]});
+  R.forEach((r,p)=>{let done=0;[1,2].forEach(c=>{if(done)return;done=r[c]!=='NULL';if(done)f.put('w',p,[r[c]],3);f.say(done?`${c===1?'phone':'email'} has a value. <b>Use it and stop.</b>`:`${c===1?'phone':'email'} is NULL. Try the next one.`,{ms:done?1600:1200,b:{w:p},m:{[`w.${p}.${c}`]:done?'g':'r',...(done&&{[`w.${p}.3`]:'g'})},L:[1]})});
+    if(!done){f.put('w',p,['none'],3);f.say("Every column was NULL, so use the final fallback, <b>'none'</b>.",{ms:2000,b:{w:p},m:{[`w.${p}.3`]:'y'},L:[2]})}});
+  f.say('Done. No NULLs left in the new column.',{ms:3000});return f;
+}
+function coalAvg(){
+  const X=[['Ana',30],['Ben',50],['Cleo','NULL'],['Dev',40]],f=F(['a','orders',['customer','spend'],X],['r','result',['skip_null','null_as_0'],blank(1,2)]),u=[],z=[];
+  const sh=w=>`(${w.join('+')})/${w.length}`;
+  X.forEach((x,p)=>{const nul=x[1]==='NULL';if(!nul)u.push(x[1]);z.push(nul?0:x[1]);f.put('r',0,[sh(u),sh(z)]);f.say(nul?'AVG skips the NULL. With COALESCE the NULL becomes <b>0</b>, so it is counted as a fourth row.':`Add ${x[1]} to both.`,{ms:nul?3000:1300,b:{a:p},m:{[`a.${p}`]:'y','r.0.0':nul?'r':'g','r.0.1':'g'},L:[1,2]})});
+  f.put('r',0,[40,30]);f.say('120 / 3 = <b>40</b>, but 120 / 4 = <b>30</b>. Same data, two different questions.',{ms:3600,m:{'r.0':'g'},L:[1,2]});return f;
+}
+// Claw machine: PySpark first() over a window. Frame field cl = {column:{r:row,shut,hold}}; drop = [[column,'r.row.col']].
+const PR=[['supp_2',80,'file2.csv','NULL','NULL',1],['supp_4',80,'file4.csv','19.99',120,1],['supp_1',70,'file1.csv','18.50',100,2],['supp_3',60,'file3.csv','20.25',75,3]],
+ PC=['supplier','data_1','file','price','qty','prio'];
+const pyc=ign=>`w = (Window.partitionBy("product")\n  .orderBy("rank").rowsBetween(\n    Window.unboundedPreceding,\n    Window.unboundedFollowing))\n\ncols = ["supplier", "data_1", "file",\n        "price", "qty", "prio"]\nout = df.select([\n  F.first(c, ignorenulls=${ign})\n    .over(w).alias(c)\n  for c in cols\n]).dropDuplicates()`;
+const sqlc=ign=>`SELECT DISTINCT\n${PC.map(c=>`  FIRST_VALUE(${c})${ign?' IGNORE NULLS':''}\n    OVER w AS ${c}`).join(',\n')}\nFROM products\nWINDOW w AS (\n  PARTITION BY product\n  ORDER BY rank\n  ROWS BETWEEN UNBOUNDED PRECEDING\n           AND UNBOUNDED FOLLOWING\n);`;
+const sqlg=`SELECT\n${PC.map(c=>`  MIN_BY(${c}, rank) FILTER (\n    WHERE ${c} IS NOT NULL) AS ${c}`).join(',\n')}\nFROM products\nGROUP BY product;`;
+function claws(ign){
+  const f=F(['w','window: product_A, sorted by rank',PC,PR],['r','output',PC,blank(ign?4:1,6)]);f.claws={t:'w',cols:[0,1,2,3,4,5]};const row=[];
+  f.say('One window, sorted by rank, and <b>six claws</b>: one for each <code>first()</code>.',{ms:2600,box:{t:'w',a:0,z:3,c:0,c2:5},L:[0,1,2,3]});
+  if(ign)PC.forEach((c,k)=>{
+    let q=0;const L=[k<3?5:6,8];
+    while(PR[q][k]==='NULL'){f.say(`Claw ${k+1} reaches row ${q+1} of <b>${c}</b> and finds NULL. With ignorenulls=True it <b>keeps going down</b>.`,{ms:2300,cl:{[k]:{r:q}},m:{[`w.${q}.${k}`]:'r'},L});q++}
+    const v=String(PR[q][k]);row.push(v);
+    f.say(q?`Row ${q+1} has a real value. <b>Grab ${v}.</b>`:`Claw ${k+1} drops into <b>${c}</b>. Row 1 has a value. <b>Grab ${v}.</b>`,{ms:1300,cl:{[k]:{r:q,shut:1}},m:{[`w.${q}.${k}`]:'g'},L});
+    f.say('Lift.',{ms:700,cl:{[k]:{r:-1,shut:1,hold:v}},m:{[`w.${q}.${k}`]:'g'},L});
+    f.put('r',0,[v],k);f.say(`Drop ${v} into the ${c} column of the output.`,{ms:1100,drop:[[k,`r.0.${k}`]],m:{[`r.0.${k}`]:'g'},L});
+  });else{
+    const all=(o)=>Object.fromEntries(PC.map((c,k)=>[k,o(k)])),m=Object.fromEntries(PC.map((c,k)=>[`w.0.${k}`,PR[0][k]==='NULL'?'r':'g']));
+    f.say('All six claws go down together and stop at <b>row 1</b>, no matter what is there.',{ms:1900,cl:all(()=>({r:0})),m,L:[8,9]});
+    f.say('Without ignorenulls, a NULL counts as "the first value". Claws 4 and 5 <b>grab NULL</b>.',{ms:2500,cl:all(()=>({r:0,shut:1})),m,L:[8]});
+    f.say('Lift.',{ms:900,cl:all(k=>({r:-1,shut:1,hold:String(PR[0][k])})),m,L:[8]});
+    f.put('r',0,PR[0]);f.say('The output is simply a copy of row 1, gaps included.',{ms:3200,drop:PC.map((c,k)=>[k,`r.0.${k}`]),m:{'r.0.3':'r','r.0.4':'r','r.0.0':'g','r.0.1':'g','r.0.2':'g','r.0.5':'g'},L:[7,8,9]});return f;
+  }
+  for(let i=1;i<4;i++)f.put('r',i,row);f.say('A window function answers for <b>every</b> row, so all four rows get the same grabbed values.',{ms:2800,m:{'r.1':'g','r.2':'g','r.3':'g'},L:[7,8,9]});
+  for(let i=1;i<4;i++)f.base[`r.${i}`]='x';f.say('<b>dropDuplicates()</b> removes the three copies.',{ms:2300,m:{'r.1':'r','r.2':'r','r.3':'r'},L:[11]});
+  f.say('Done. One complete row, stitched together from rows 1 and 2.',{ms:3600,m:{'r.0':'g'}});return f;
+}
+function clawTrap(){
+  const f=F(['w','window: product_A, sorted by rank',['supplier','price','grabbed'],PR.map(r=>[r[0],r[3],''])]);f.claws={t:'w',cols:[1]};
+  f.say('Now rowsBetween is missing. With orderBy, the window <b>stops at the current row</b>.',{ms:2800,L:[2]});
+  PR.forEach((r,i)=>{const box={t:'w',a:0,z:i,c:1},v=i?'19.99':'NULL',n=i?1:0;
+    f.say(`Row ${i+1}: the claw may only reach inside the outline.`,{ms:1100,b:{w:i},box,L:[2]});
+    if(i)f.say('Row 1 is NULL. Keep going down.',{ms:800,b:{w:i},box,cl:{0:{r:0}},m:{'w.0.1':'r'},L:[5]});
+    f.say(i?'Grab <b>19.99</b>.':'It finds NULL, and there are <b>no more rows to reach</b>.',{ms:i?1000:2300,b:{w:i},box,cl:{0:{r:n,shut:i?1:0}},m:{[`w.${n}.1`]:i?'g':'r'},L:[5]});
+    f.put('w',i,[v],2);f.say(i?`Row ${i+1} gets 19.99.`:'The claw comes back empty, so row 1 gets <b>NULL</b>.',{ms:i?1000:2100,b:{w:i},box,drop:i?[[0,`w.${i}.2`]]:null,m:{[`w.${i}.2`]:i?'g':'r'},L:[4,5,6]});
+  });
+  f.say('Done. Two different answers in one window, so dropDuplicates() leaves <b>two rows</b> and not one.',{ms:3800,m:{'w.0.2':'r','w.1.2':'g','w.2.2':'g','w.3.2':'g'},L:[7]});return f;
+}
+// Structs and arrays. Cells such as [latte, tea] or {latte, 2} are drawn as nested chips; a mark or fly key may add the element's path: a.0.1.0-1
+const BK=[['Ana',['latte','tea']],['Ben',['mocha']],['Cleo',['tea','bagel']]],
+ LN=[['Ana','latte',2],['Ana','tea',1],['Ben','mocha',3],['Cleo','tea',1]],
+ NB=[['Ana',[['latte','tea'],['mocha']]],['Ben',[['bagel']]]];
+const sh=x=>Array.isArray(x)?'['+x.map(sh).join(', ')+']':x&&typeof x==='object'?'{'+Object.values(x).map(sh).join(', ')+'}':String(x);
+function structMake(){
+  const X=[['Ana','Rome','00184'],['Ben','Oslo','0150'],['Cleo','Rome','00186']],f=F(['a','people',['name','city','zip'],X],['r','result',['name','address'],blank(3,2)]);
+  f.say('Two loose columns, <b>city</b> and <b>zip</b>, that belong together.',{m:{'a.0.1':'y','a.0.2':'y','a.1.1':'y','a.1.2':'y','a.2.1':'y','a.2.2':'y'},L:[1]});
+  X.forEach((x,p)=>{f.put('r',p,[x[0],sh({c:x[1],z:x[2]})]);f.say(`STRUCT packs ${x[1]} and ${x[2]} into <b>one value with two named fields</b>.`,{b:{a:p},m:{[`a.${p}.1`]:'g',[`a.${p}.2`]:'g',[`r.${p}.1`]:'g'},L:[1],fly:[[`a.${p}.1`,`a.${p}.2`],`r.${p}.1`]})});
+  f.say('Done. Same number of rows, one tidy column instead of two.',{ms:3000});return f;
+}
+function structQuery(){
+  const X=[['Ana',{c:'Rome',z:'00184'}],['Ben',{c:'Oslo',z:'0150'}],['Cleo',{c:'Rome',z:'00186'}]],f=F(['a','customers',['name','address'],X.map(x=>[x[0],sh(x[1])])],['r','result',['name','zip'],blank(2,2)]);let k=0;
+  X.forEach((x,p)=>{const ok=x[1].c==='Rome';f.say(`Look inside with a dot. address.city is ${x[1].c}. <b>${ok?'Keep the row.':'Drop the row.'}</b>`,{ms:1700,b:{a:p},m:{[`a.${p}.1.0`]:ok?'g':'r'},L:[2]});if(!ok){f.base[`a.${p}`]='x';return}
+    f.put('r',k,[x[0],x[1].z]);f.say(`Pull out <b>address.zip</b>: ${x[1].z}.`,{ms:1700,b:{a:p},m:{[`a.${p}.1.1`]:'g',[`r.${k}`]:'g'},L:[0],fly:[[`a.${p}.1.1`],`r.${k}.1`]});k++});
+  f.say('Done. A field works anywhere a column would.',{ms:3000});return f;
+}
+function collect(st){
+  const cs=st?['customer','item','qty']:['customer','item'],X=st?LN:BK.flatMap(([c,a])=>a.map(i=>[c,i])),G=[...new Set(X.map(x=>x[0]))];
+  const f=F(['a',st?'order_lines':'orders',cs,X],['r','result',['customer','items'],blank(G.length,2)]),acc=G.map(()=>[]);
+  X.forEach((x,p)=>{const g=G.indexOf(x[0]);acc[g].push(st?{i:x[1],q:x[2]}:x[1]);f.put('r',g,[x[0],sh(acc[g])]);const e=acc[g].length-1;
+    f.say(st?`STRUCT packs item and qty together, then COLLECT_LIST adds <b>${sh(acc[g][e])}</b> to ${x[0]}'s array.`:e?`${x[0]} again. Add ${x[1]} to the <b>same array</b>.`:`New customer ${x[0]}. Start an array with ${x[1]}.`,{ms:st?2300:1700,b:{a:p},m:{[`a.${p}.1`]:'g',...(st&&{[`a.${p}.2`]:'g'}),[`r.${g}.1.${e}`]:'g'},L:st?[1,2,3]:[1],fly:[st?[`a.${p}.1`,`a.${p}.2`]:[`a.${p}.1`],`r.${g}.1`]})});
+  f.say(st?'Done. Item and quantity can never drift apart, because they travel together.':`Done. ${X.length} rows became ${G.length}, and no detail was lost.`,{ms:3200});return f;
+}
+function arrQuery(){
+  const f=F(['a','baskets',['customer','items'],BK.map(x=>[x[0],sh(x[1])])],['r','result',['customer','top','n','has_tea'],blank(3,4)]);
+  BK.forEach(([c,a],p)=>{f.put('r',p,[c,a[0]]);f.say(`<b>items[0]</b> is the first element: ${a[0]}. Counting starts at 0.`,{ms:1600,b:{a:p},m:{[`a.${p}.1.0`]:'g',[`r.${p}.1`]:'g'},L:[1],fly:[[`a.${p}.1.0`],`r.${p}.1`]});
+    f.put('r',p,[a.length],2);f.say(`<b>SIZE</b> counts the elements: ${a.length}.`,{ms:1300,b:{a:p},m:{[`a.${p}.1`]:'y',[`r.${p}.2`]:'g'},L:[2]});
+    const h=a.indexOf('tea');f.put('r',p,[h>=0],3);f.say(`Is tea anywhere in the array? <b>${h>=0?'Yes.':'No.'}</b>`,{ms:1500,b:{a:p},m:{...Object.fromEntries(a.map((v,i)=>[`a.${p}.1.${i}`,i===h?'g':'r'])),[`r.${p}.3`]:h>=0?'g':'r'},L:[3]})});
+  f.say('Done. No joins, no extra rows.',{ms:3000});return f;
+}
+const AS=[['Ana',[{i:'latte',q:2},{i:'tea',q:1}]],['Ben',[{i:'mocha',q:3}]],['Cleo',[{i:'tea',q:1}]]];
+function aosQuery(){
+  const f=F(['a','baskets',['customer','items'],AS.map(x=>[x[0],sh(x[1])])],['r','result',['customer','top','names','multi'],blank(3,4)]);
+  AS.forEach(([c,a],p)=>{f.put('r',p,[c,a[0].i]);f.say(`<b>items[0].item</b>: take the first struct, then its item field: ${a[0].i}.`,{ms:2000,b:{a:p},m:{[`a.${p}.1.0`]:'y',[`a.${p}.1.0-0`]:'g',[`r.${p}.1`]:'g'},L:[1],fly:[[`a.${p}.1.0-0`],`r.${p}.1`]});
+    f.put('r',p,[sh(a.map(x=>x.i))],2);f.say('<b>items.item</b>, with no index, takes that field from <b>every</b> struct and returns an array.',{ms:2100,b:{a:p},m:{...Object.fromEntries(a.map((x,i)=>[`a.${p}.1.${i}-0`,'g'])),[`r.${p}.2`]:'g'},L:[2]});
+    const k=a.filter(x=>x.q>1);f.put('r',p,[sh(k)],3);f.say(`<b>FILTER</b> tests each struct: is qty &gt; 1? ${k.length?`Keep ${k.map(sh).join(', ')}.`:'None pass, so the array is empty.'}`,{ms:2200,b:{a:p},m:{...Object.fromEntries(a.map((x,i)=>[`a.${p}.1.${i}`,x.q>1?'g':'r'])),[`r.${p}.3`]:k.length?'g':'r'},L:[3,4]})});
+  f.say('Done. Still one row per customer.',{ms:3000});return f;
+}
+function explode(){
+  const X=[...BK.slice(0,2),['Cleo',[]]],f=F(['a','baskets',['customer','items'],X.map(x=>[x[0],sh(x[1])])],['r','result',['customer','item'],blank(3,2)]);let k=0;
+  X.forEach(([c,a],p)=>{if(!a.length){f.base[`a.${p}`]='x';return f.say(`${c}'s array is empty. No elements means <b>no rows</b>, so ${c} disappears.`,{ms:2700,b:{a:p},m:{[`a.${p}`]:'r'},L:[1]})}
+    a.forEach((v,i)=>{f.put('r',k,[c,v]);f.say(i?`Next element, ${v}. It gets <b>another row</b>, and ${c} is repeated.`:`Take ${v} out of the array and give it <b>its own row</b>.`,{ms:1700,b:{a:p},m:{[`a.${p}.1.${i}`]:'g',[`r.${k}`]:'g'},L:[1],fly:[[`a.${p}.1.${i}`],`r.${k}.1`]});k++})});
+  f.say('Done. One row per element.',{ms:3000});return f;
+}
+function explodeStruct(){
+  const f=F(['a','baskets',['customer','items'],AS.map(x=>[x[0],sh(x[1])])],['t','after EXPLODE',['customer','i'],blank(4,2)],['r','result',['customer','item','qty'],blank(4,3)]);let k=0;const M=[];
+  AS.forEach(([c,a],p)=>a.forEach((v,i)=>{f.put('t',k,[c,sh(v)]);M.push([c,v.i,v.q]);f.say(`One struct, one row: <b>${sh(v)}</b> becomes <b>i</b>.`,{ms:1500,b:{a:p},m:{[`a.${p}.1.${i}`]:'g',[`t.${k}`]:'g'},L:[2,3],fly:[[`a.${p}.1.${i}`],`t.${k}.1`]});k++}));
+  M.forEach((x,i)=>{f.put('r',i,x);f.say(`Open the struct with dots: i.item is ${x[1]}, i.qty is ${x[2]}.`,{ms:1400,b:{t:i},m:{[`t.${i}.1`]:'y',[`r.${i}`]:'g'},L:[0],fly:[[`t.${i}.1`],`r.${i}.1`]})});
+  f.say('Done. This undoes COLLECT_LIST(STRUCT(…)) and gives back flat rows.',{ms:3200});return f;
+}
+function flat(){
+  const f=F(['a','visits',['customer','baskets'],NB.map(x=>[x[0],sh(x[1])])],['r','result',['customer','items'],blank(2,2)]);
+  f.say('Each cell holds an <b>array of arrays</b>: one inner array per visit.',{ms:2300,m:{'a.0.1.0':'y','a.0.1.1':'g','a.1.1.0':'y'},L:[2]});
+  NB.forEach(([c,a],p)=>{let o=[];a.forEach((inn,i)=>{const s=o.length;o=o.concat(inn);f.put('r',p,[c,sh(o)]);const m={[`a.${p}.1.${i}`]:'g'};inn.forEach((_,j)=>m[`r.${p}.1.${s+j}`]='g');f.say(`Remove the inner brackets around ${inn.join(' and ')}, and add ${inn.length>1?'them':'it'} to one array.`,{ms:1900,b:{a:p},m,L:[1],fly:[[`a.${p}.1.${i}`],`r.${p}.1`]})})});
+  f.say('Done. One layer of brackets is gone. <b>The row count did not change.</b>',{ms:3400});return f;
+}
+function exVsFl(){
+  const f=F(['a','visits',['customer','baskets'],NB.map(x=>[x[0],sh(x[1])])],['e','EXPLODE',['customer','x'],blank(3,2)],['l','FLATTEN',['customer','x'],blank(2,2)],['r','EXPLODE(FLATTEN)',['customer','x'],blank(4,2)]);let k=0;
+  NB.forEach(([c,a],p)=>a.forEach((v,i)=>{f.put('e',k,[c,sh(v)]);f.say('<b>EXPLODE</b> turns each outer element into a <b>row</b>. The inner arrays stay whole.',{ms:1900,b:{a:p},m:{[`a.${p}.1.${i}`]:'g',[`e.${k}`]:'g'},L:[0,1,2],fly:[[`a.${p}.1.${i}`],`e.${k}.1`]});k++}));
+  NB.forEach(([c,a],p)=>{f.put('l',p,[c,sh(a.flat())]);f.say('<b>FLATTEN</b> merges the inner arrays into <b>one array</b>, in the same row.',{ms:2200,b:{a:p},m:{[`a.${p}.1`]:'g',[`l.${p}`]:'g'},L:[4,5,6],fly:[[`a.${p}.1`],`l.${p}.1`]})});
+  k=0;NB.forEach(([c,a],p)=>a.flat().forEach((v,i)=>{f.put('r',k,[c,v]);f.say('Use both: flatten first, then explode to get <b>one item per row</b>.',{ms:1300,b:{l:p},m:{[`l.${p}.1.${i}`]:'g',[`r.${k}`]:'g'},L:[8,9,10],fly:[[`l.${p}.1.${i}`],`r.${k}.1`]});k++}));
+  f.say('Started with 2 rows. EXPLODE gave 3, FLATTEN gave 2, and both together gave 4.',{ms:4000});return f;
+}
+// PySpark patterns
+function wcols(){
+  const X=[['Ana',5,2],['Ben',4,3],['Dev',3,1]],f=F(['w','lines',['customer','price','qty','total','bulk'],X.map(r=>[...r,'',''])]);
+  f.say('One call, a dictionary of new columns. Each entry is <b>name: expression</b>.',{ms:2300,L:[0,1,2,3,4]});
+  X.forEach((x,p)=>{f.put('w',p,[x[1]*x[2],x[2]>=3],3);f.say(`Both new columns are worked out from the <b>original</b> row: ${x[1]} × ${x[2]} = ${x[1]*x[2]}, and ${x[2]} &ge; 3 is ${x[2]>=3}.`,{ms:2300,b:{w:p},m:{[`w.${p}.1`]:'y',[`w.${p}.2`]:'y',[`w.${p}.3`]:'g',[`w.${p}.4`]:'g'},L:[1,2,3]})});
+  f.say('Done. Two columns, one step.',{ms:3000});return f;
+}
+function pipe(){
+  const X=[['Ana',5,2,'paid'],['Ben',4,3,'paid'],['Cleo',9,1,'refund'],['Dev',3,1,'paid']],c=['customer','price','qty'];
+  const f=F(['a','raw',[...c,'status'],X],['b','1: paid_only',c,blank(3,3)],['d','2: add_totals',[...c,'total','bulk'],blank(3,5)],['r','out',[...c,'total','bulk'],blank(2,5)]);let k=0;const P=[];
+  f.say('<b>.transform()</b> hands the whole DataFrame to a function and passes the result to the next one.',{ms:2700,L:[17,18,19,20]});
+  X.forEach((x,p)=>{const ok=x[3]==='paid',y=x.slice(0,3);if(ok){f.put('b',k,y);P.push(y)}else f.base[`a.${p}`]='x';f.say(`Step 1, paid_only: status is ${x[3]}. <b>${ok?'Keep.':'Drop.'}</b>`,{ms:1200,b:{a:p},m:{[`a.${p}`]:ok?'g':'r',...(ok&&{[`b.${k}`]:'g'})},L:[0,1,2,3,18],fly:ok?[[`a.${p}`],`b.${k}`]:null});if(ok)k++});
+  P.forEach((y,i)=>{f.put('d',i,[...y,y[1]*y[2],y[2]>=3]);f.say(`Step 2, add_totals: ${y[1]} × ${y[2]} = <b>${y[1]*y[2]}</b>.`,{ms:1500,b:{b:i},m:{[`b.${i}`]:'y',[`d.${i}.3`]:'g',[`d.${i}.4`]:'g'},L:[5,6,7,8,9,10,11,19],fly:[[`b.${i}`],`d.${i}`]})});
+  k=0;P.forEach((y,i)=>{const t=y[1]*y[2],ok=t>5;if(ok)f.put('r',k,[...y,t,y[2]>=3]);f.say(`Step 3, over with amount 5: ${t} &gt; 5? <b>${ok?'Keep.':'Drop.'}</b>`,{ms:1500,b:{d:i},m:{[`d.${i}`]:ok?'g':'r',...(ok&&{[`r.${k}`]:'g'})},L:[13,14,15,20],fly:ok?[[`d.${i}`],`r.${k}`]:null});if(ok)k++});
+  f.say('Done. Three small steps that read from top to bottom.',{ms:3200});return f;
+}
+const pyx=(code,note)=>[['The same thing in PySpark',code,note||'',1]];
+const C=[
+{id:'joins',t:'Joins',p:'A join takes rows from two tables, compares them with a condition, and decides what to do with rows that match and rows that do not. That last decision is the only real difference between most join types. The same two tables are used throughout: Ana has two orders, Ben and Dev have none, and Gus has an order but is missing from customers.',l:[
+{id:'inner-join',title:'Inner join',q:'Which customers have orders, and what did they buy?',sql:jsql('INNER JOIN'),go:()=>join('inner'),note:`<p>An inner join keeps a pair of rows only when the <code>ON</code> condition is true. Anything without a partner, on either side, disappears.</p><ul><li><code>JOIN</code> on its own means <code>INNER JOIN</code>.</li><li>One row can match many. Ana appears twice because she has two orders. This is the usual cause of totals that come out too high after a join.</li><li>The animation shows the logic. Real databases reach the same answer faster by using hashes, sorting or indexes.</li></ul>`},
+{id:'left-join',title:'Left join',q:'Show every customer, plus their orders if they have any.',sql:jsql('LEFT JOIN'),go:()=>join('left'),note:`<p>"Left" is the table written first. Every one of its rows survives. When the right table has nothing to offer, its columns are filled with <code>NULL</code>.</p><p>Use it whenever a missing match is still worth reporting, such as customers with zero orders. To count those orders, use <code>COUNT(o.customer)</code>, not <code>COUNT(*)</code>, or Ben and Dev will each show 1.</p>`},
+{id:'right-join',title:'Right join',q:'Show every order, plus the customer if we know them.',sql:jsql('RIGHT JOIN'),go:()=>join('right'),note:`<p>This is a left join seen in a mirror: the second table is the protected one. Most people swap the tables and write a left join, because it is easier to read when the table you care about comes first.</p>`,alt:['Same rows, written as a left join','SELECT c.*, o.*\nFROM orders o\nLEFT JOIN customers c\n  ON c.name = o.customer;']},
+{id:'full-outer-join',title:'Full outer join',q:'Show everything from both tables, matched where possible.',sql:jsql('FULL OUTER JOIN'),go:()=>join('full'),note:`<p>A full join is a left join plus a second pass that rescues unmatched rows from the right. It is ideal for reconciling two systems, because <code>NULL</code>s on either side show exactly what is missing.</p><p>MySQL has no <code>FULL OUTER JOIN</code>. There, combine a left join with the unmatched right rows using <code>UNION ALL</code>.</p>`},
+{id:'left-semi-join',title:'Left semi join',q:'Which customers have ordered at least once?',sql:'SELECT *\nFROM customers c\nWHERE EXISTS (\n  SELECT 1\n  FROM orders o\n  WHERE o.customer = c.name\n);',go:()=>join('semi'),note:`<p>A semi join uses the right table as a <b>yes or no test</b>. It never adds columns and never duplicates rows. Compare it with the inner join above, where Ana appeared twice.</p><p>In most databases you write it with <code>EXISTS</code> or <code>IN</code>. Reach for this instead of <code>SELECT DISTINCT</code> on top of a join.</p><p><b>In Spark:</b> the Catalyst optimizer rewrites <code>WHERE EXISTS</code> as a <b>left semi join</b>, shown as <code>LeftSemi</code> in the plan. If the <code>EXISTS</code> is combined with other conditions using <code>OR</code>, Spark uses an internal variant called an existence join.</p>`,alt:['Direct syntax in Spark, Databricks and Hive (DuckDB drops the word LEFT)','SELECT *\nFROM customers c\nLEFT SEMI JOIN orders o\n  ON c.name = o.customer;']},
+{id:'left-anti-join',title:'Left anti join',q:'Which customers have never ordered?',sql:'SELECT *\nFROM customers c\nWHERE NOT EXISTS (\n  SELECT 1\n  FROM orders o\n  WHERE o.customer = c.name\n);',go:()=>join('anti'),note:`<p>The exact opposite of a semi join: a row is kept only if <b>nothing</b> matches it. Together, the semi and anti results contain every customer exactly once.</p><p>Use it to find gaps, such as products never sold, users who never logged in, or records that failed to load.</p><p><b>In Spark:</b> the Catalyst optimizer rewrites <code>NOT EXISTS</code> as a <b>left anti join</b>, so this query and <code>LEFT ANTI JOIN</code> end up with the same kind of plan. It is not turned into an ordinary left join. The <code>LEFT JOIN … IS NULL</code> version below does stay a left outer join plus a filter. Run <code>EXPLAIN EXTENDED</code> and look for <code>LeftAnti</code>.</p>`,alt:['Two other ways to write it','-- Left join, then keep the misses\nSELECT c.*\nFROM customers c\nLEFT JOIN orders o\n  ON c.name = o.customer\nWHERE o.customer IS NULL;\n\n-- Spark, Databricks, Hive\nSELECT *\nFROM customers c\nLEFT ANTI JOIN orders o\n  ON c.name = o.customer;']},
+{id:'not-in-null',title:'The NOT IN trap',q:'Why did my "never ordered" query return zero rows?',sql:'SELECT name\nFROM customers\nWHERE name NOT IN (\n  SELECT customer FROM orders\n);',go(){const X=[['Ana'],['Cleo'],['NULL']],f=F(['a','customers',['name'],CU.map(r=>[r[0]])],['b','orders',['customer'],X],['r','result',['name'],blank(1,1)]);
+ CU.forEach(([n],p)=>{let hit=0;X.forEach(([o],q)=>{if(hit)return;const nul=o==='NULL';hit=o===n;f.say(nul?`Is ${n} different from NULL? <b>Unknown.</b> NULL might be anyone.`:hit?`${n} is in the list.`:`${n} is not ${o}. Fine so far.`,{ms:nul?2100:850,b:{a:p},m:{[`a.${p}`]:nul?'y':hit?'r':'g',[`b.${q}`]:nul?'y':hit?'r':'g'},L:[2,3]})});f.base[`a.${p}`]='x';f.say(hit?`${n} is dropped, correctly.`:`"Unknown" is not true, so ${n} is <b>dropped by mistake</b>.`,{ms:hit?1100:2000,b:{a:p},m:{[`a.${p}`]:'r'},L:[2]})});f.say('Done. One NULL in the list emptied the whole result.',{ms:3400,m:{'b.2':'r'}});return f},note:`<p><code>NOT IN</code> looks like an anti join, but a single <code>NULL</code> in the list means no row can ever be proven absent. Prefer <code>NOT EXISTS</code>, or add <code>WHERE customer IS NOT NULL</code> to the subquery.</p>`},
+{id:'cross-join',title:'Cross join',q:'What are all the possible combinations?',sql:'SELECT *\nFROM sizes\nCROSS JOIN drinks;',go(){const A=[['small'],['large']],B=[['latte'],['tea'],['mocha']],f=F(['a','sizes',['size'],A],['b','drinks',['drink'],B],['r','result',['size','drink'],blank(6,2)]);let k=0;f.say('There is no ON condition. Every row pairs with every row.',{L:[2]});A.forEach((x,p)=>B.forEach((y,q)=>{f.put('r',k,[...x,...y]);f.say(`${x} × ${y}`,{ms:1100,b:{a:p,b:q},m:{[`a.${p}`]:'g',[`b.${q}`]:'g',[`r.${k}`]:'g'},L:[1,2],fly:[[`a.${p}`,`b.${q}`],`r.${k}`]});k++}));f.say('Done. 2 rows × 3 rows = 6 rows.',{ms:3000});return f},note:`<p>Useful for building menus, calendars, or a complete grid of every shop and every day to left join real data onto. Be careful with size: 10,000 rows crossed with 10,000 rows gives 100 million.</p>`},
+{id:'self-join',title:'Self join',q:"Who is each person's boss?",sql:'SELECT e.name, m.name AS boss\nFROM staff e\nLEFT JOIN staff m\n  ON e.boss_id = m.id;',go(){const E=[['Mia','NULL'],['Raj',1],['Zoe',1],['Tom',2]],M=[[1,'Mia'],[2,'Raj'],[3,'Zoe'],[4,'Tom']],f=F(['a','staff as e',['name','boss_id'],E],['b','staff as m',['id','name'],M],['r','result',['name','boss'],blank(4,2)]);
+ f.say('The same table is read twice, under two <b>aliases</b>. (Only the columns in use are shown.)',{ms:2600,L:[1,2]});E.forEach((x,p)=>{const q=M.findIndex(y=>y[0]===x[1]);if(q<0){f.put('r',p,[x[0],'NULL']);return f.say(`${x[0]} has no boss_id, so nothing can match. The left join keeps ${x[0]} with NULL.`,{ms:2200,b:{a:p},m:{[`a.${p}`]:'y',[`r.${p}`]:'y'},L:[2,3],fly:[[`a.${p}`],`r.${p}`]})}
+ f.say(`Find the row in m where id = <b>${x[1]}</b>.`,{ms:1300,b:{a:p},m:{[`a.${p}.1`]:'g',[`b.${q}.0`]:'g'},L:[3]});f.put('r',p,[x[0],M[q][1]]);f.say(`${x[0]} reports to <b>${M[q][1]}</b>.`,{ms:1600,b:{a:p},m:{[`a.${p}`]:'g',[`b.${q}`]:'g',[`r.${p}`]:'g'},L:[0],fly:[[`a.${p}`,`b.${q}`],`r.${p}`]})});f.say('Done. One table answered a question about itself.',{ms:3000});return f},note:`<p>There is no <code>SELF JOIN</code> keyword. You join a table to itself and use aliases to tell the two copies apart. Typical uses are hierarchies, and comparing rows within one table.</p>`},
+{id:'on-vs-where',title:'Filtering a left join: ON or WHERE',q:'Why did my left join lose rows?',sql:"SELECT *\nFROM customers c\nLEFT JOIN orders o\n  ON c.name = o.customer\nWHERE o.item = 'latte';",go(){const R=[['Ana','Rome','Ana','latte'],['Ana','Rome','Ana','mocha'],['Ben','Oslo','NULL','NULL'],['Cleo','Lima','Cleo','tea'],['Dev','Cairo','NULL','NULL']],c=['name','city','customer','item'],f=F(['a','after the left join',c,R],['r','result',c,blank(1,4)]);f.say('The left join finishes first. All four customers are present.',{ms:2200,L:[2,3]});R.forEach((r,p)=>{const ok=r[3]==='latte',nul=r[3]==='NULL';if(ok)f.put('r',0,r);else f.base[`a.${p}`]='x';f.say(ok?'item is latte. Keep.':nul?`NULL = 'latte' is unknown, so ${r[0]} is <b>dropped</b>.`:`${r[3]} is not latte. Drop.`,{ms:nul?2200:1400,b:{a:p},m:{[`a.${p}`]:ok?'g':'r',...(ok&&{'r.0':'g'})},L:[4],fly:ok?[['a.0'],'r.0']:null})});f.say('Done. WHERE quietly turned the left join into an inner join.',{ms:3200});return f},note:`<p><code>ON</code> decides what counts as a match. <code>WHERE</code> removes rows afterwards. To list every customer and show a latte only where there is one, put the condition in <code>ON</code>.</p>`,alt:['Keeps all four customers',"SELECT *\nFROM customers c\nLEFT JOIN orders o\n  ON c.name = o.customer\n AND o.item = 'latte';"]},
+{id:'union-all',title:'Union all',q:'Stack two lists into one.',sql:'SELECT name, city\nFROM online_buyers\nUNION ALL\nSELECT name, city\nFROM store_buyers;',go:()=>union(1),note:`<p>Joins add columns side by side. Unions add <b>rows</b>, one result under another. Both queries need the same number of columns, in the same order, with compatible types. Columns are lined up by position, not by name.</p>`},
+{id:'union',title:'Union',q:'Stack two lists and remove duplicates.',sql:'SELECT name, city\nFROM online_buyers\nUNION\nSELECT name, city\nFROM store_buyers;',go:()=>union(0),note:`<p>Plain <code>UNION</code> compares whole rows and keeps one copy of each. That check costs time, so use <code>UNION ALL</code> unless you actually need duplicates removed.</p>`}]},
+{id:'aggregations',t:'Aggregations',p:'Aggregate functions squash many rows into one value. GROUP BY decides how many piles to make before squashing.',l:[
+{id:'count-rows',title:'COUNT(*)',q:'How many rows are there?',sql:'SELECT COUNT(*) AS n\nFROM orders;',go:()=>agg({cols:[0,3],fn:'count*',data:ODN,out:'n'}),note:`<p><code>COUNT(*)</code> counts rows and does not care what is in them. Cleo's spend is <code>NULL</code>, but her row still counts.</p>`},
+{id:'count-column',title:'COUNT(column) and NULLs',q:'How many orders have a spend recorded?',sql:'SELECT COUNT(spend) AS n\nFROM orders;',go:()=>agg({cols:[0,3],fn:'count',data:ODN,out:'n'}),note:`<p>Naming a column counts only its non-NULL values. <code>SUM</code>, <code>AVG</code>, <code>MIN</code> and <code>MAX</code> skip NULLs too, so <code>AVG(spend)</code> here divides by 4, not 5. NULL means "unknown", which is different from 0.</p>`},
+{id:'group-by',title:'COUNT with GROUP BY',q:'How many orders are in each state?',sql:'SELECT state, COUNT(*) AS n\nFROM orders\nGROUP BY state;',go:()=>agg({cols:[0,1],key:[1],fn:'count*',out:'n'}),note:`<p>Each distinct value gets one result row. Every column in <code>SELECT</code> should either be in <code>GROUP BY</code> or be inside an aggregate, because one row per state cannot show five customer names.</p>`},
+{id:'group-by-two',title:'GROUP BY two columns',q:'How many orders are in each state and city?',sql:'SELECT state, city, COUNT(*) AS n\nFROM orders\nGROUP BY state, city;',go:()=>agg({cols:[0,1,2],key:[1,2],fn:'count*',out:'n'}),note:`<p>A group is now each distinct <b>combination</b>. CA splits into LA and SF. Adding columns gives you more groups with fewer rows in each.</p>`},
+{id:'sum',title:'SUM',q:'What is the total spend?',sql:'SELECT SUM(spend) AS total\nFROM orders;',go:()=>agg({cols:[0,3],fn:'sum',out:'total'}),note:`<p><code>SUM</code> needs a numeric column. <code>SUM(*)</code> is an error, because "add up everything in the row" has no meaning.</p>`},
+{id:'avg',title:'AVG with GROUP BY',q:'What is the average order in each state?',sql:'SELECT state, AVG(spend) AS avg\nFROM orders\nGROUP BY state;',go:()=>agg({cols:[0,1,3],key:[1],fn:'avg',out:'avg'}),note:`<p>An average is a sum and a count kept together, then divided at the end. This is also why averaging several averages gives the wrong answer when group sizes differ.</p>`},
+{id:'having',title:'HAVING',q:'Which states total more than 110?',sql:'SELECT state, SUM(spend) AS total\nFROM orders\nGROUP BY state\nHAVING SUM(spend) > 110;',go:()=>agg({cols:[0,1,3],key:[1],fn:'sum',out:'total',having:110}),note:`<p><code>WHERE</code> filters rows before grouping. <code>HAVING</code> filters groups afterwards, so it can use aggregate results.</p>`}]},
+{id:'subqueries',t:'Subqueries and CTEs',p:'A subquery is a query inside another query. Find the innermost parentheses, work out what they return, and then treat that result as a table, a list or a single value.',l:[
+{id:'subquery-from',title:'Subquery in FROM',q:'What is the average of the state totals?',sql:'SELECT AVG(total) AS avg_total\nFROM (\n  SELECT state, SUM(spend) AS total\n  FROM orders\n  GROUP BY state\n) AS t;',go:()=>sub('from'),note:`<p>You cannot write <code>AVG(SUM(spend))</code> directly. A subquery does the first aggregation, and the outer query aggregates that result. Always give it an alias, since many databases require one.</p>`},
+{id:'subquery-single',title:'Subquery that returns one value',q:'Which orders are above average?',sql:'SELECT *\nFROM orders\nWHERE spend > (\n  SELECT AVG(spend)\n  FROM orders\n);',go:()=>subWhere('max'),note:`<p>One row and one column is called a <b>scalar</b> subquery. It can go anywhere a plain value can, including after <code>=</code>, <code>&lt;</code> and <code>&gt;</code>, or in the <code>SELECT</code> list.</p>`},
+{id:'subquery-error',title:'The "more than one row" error',q:'What happens if the subquery returns several values?',sql:'SELECT *\nFROM orders\nWHERE customer = (\n  SELECT customer\n  FROM vips\n);',go:()=>subWhere('err'),note:`<p><code>=</code> expects one value. PostgreSQL, SQL Server and MySQL all stop with an error here. It often appears later in a query's life, when data that used to have one row gets a second. SQLite and some other engines pick a row or fail differently, so do not rely on it.</p>`},
+{id:'subquery-in',title:'Subquery with IN',q:'Which orders came from VIPs?',sql:'SELECT *\nFROM orders\nWHERE customer IN (\n  SELECT customer\n  FROM vips\n);',go:()=>subWhere('in'),note:`<p><code>IN</code> checks a value against a whole list, which fixes the previous error. This is a semi join in different clothes, so duplicates in vips would not duplicate orders.</p>`},
+{id:'correlated',title:'Correlated subquery',q:'Which orders beat the average of their own state?',sql:'SELECT *\nFROM orders o\nWHERE spend > (\n  SELECT AVG(spend)\n  FROM orders\n  WHERE state = o.state\n);',go:corr,note:`<p>The inner query mentions <code>o.state</code>, which belongs to the outer row, so logically it is evaluated again for each row. That can be slow on large tables. A window function, <code>AVG(spend) OVER (PARTITION BY state)</code>, usually does the same job in one pass.</p>`},
+{id:'cte',title:'Common table expression (WITH)',q:'Same idea, but readable.',sql:'WITH totals AS (\n  SELECT state, SUM(spend) AS total\n  FROM orders\n  GROUP BY state\n)\nSELECT *\nFROM totals\nWHERE total > 110;',go:()=>sub('cte'),note:`<p>A CTE is a named subquery written up front. You can define several, separated by commas, and each can use the ones before it. It exists only for that one statement.</p>`},
+{id:'multiple-ctes',title:'Several CTEs in one query',q:'Which California orders beat the California average?',sql:"WITH ca_orders AS (\n  SELECT customer, spend\n  FROM orders\n  WHERE state = 'CA'\n),\naverage AS (\n  SELECT AVG(spend) AS avg_spend\n  FROM ca_orders\n),\nbig_orders AS (\n  SELECT c.customer, c.spend\n  FROM ca_orders c\n  CROSS JOIN average a\n  WHERE c.spend > a.avg_spend\n)\nSELECT *\nFROM big_orders\nORDER BY spend DESC;",go:multiCte,note:`<p>Write <code>WITH</code> once, then <code>name AS ( … )</code> for each step, with a <b>comma between them</b> and none after the last. Each step can read any step above it, so ca_orders is used twice here without being written twice.</p><ul><li>To debug, change the final <code>SELECT</code> to read from an earlier step and look at what it holds.</li><li>The animation shows the logical order. Many databases fold CTEs into the main query, and one used twice may be computed twice.</li></ul>`},
+{id:'recursive-cte',title:'Recursive CTE: counting',q:'How can a query loop?',sql:'WITH RECURSIVE numbers AS (\n  SELECT 1 AS n\n  UNION ALL\n  SELECT n + 1\n  FROM numbers\n  WHERE n < 5\n)\nSELECT n FROM numbers;',go:recCount,note:`<p>A recursive CTE mentions <b>itself</b>. It has an anchor that runs once, <code>UNION ALL</code>, and a recursive part that repeats using only the rows from the previous pass. It ends when a pass returns nothing.</p><p>Without the <code>WHERE</code>, it would never stop on its own. Some databases enforce a limit, such as 100 passes by default in SQL Server and Databricks. SQL Server also leaves out the word <code>RECURSIVE</code>.</p>`},
+{id:'recursive-hierarchy',title:'Recursive CTE: walking a hierarchy',q:'Who is in the whole org chart, and at what level?',sql:'WITH RECURSIVE team AS (\n  SELECT id, name, 1 AS level\n  FROM staff\n  WHERE boss_id IS NULL\n  UNION ALL\n  SELECT s.id, s.name, t.level + 1\n  FROM staff s\n  JOIN team t ON s.boss_id = t.id\n)\nSELECT * FROM team;',go:recTeam,note:`<p>The self join earlier finds one level of bosses. This keeps going until it runs out of levels, so it handles any depth. The same pattern works for folders, categories, parts lists and routes.</p><p>If the data can loop back on itself, such as two people listed as each other's boss, add a guard like <code>WHERE t.level &lt; 20</code>.</p>`}]},
+{id:'case-when',t:'CASE WHEN and COALESCE',p:'CASE is the if/then of SQL. For each row it reads the WHEN lines from top to bottom, takes the first that is true, and writes the result into a new column. COALESCE is a shortcut for one very common case: replacing NULLs.',l:[
+{id:'case-basic',title:'CASE with ELSE',q:'Spell out SF, leave other cities alone.',sql:"SELECT name, city,\n  CASE\n    WHEN city = 'SF' THEN 'San Francisco'\n    ELSE city\n  END AS full_city\nFROM friends;",go(){const R=[['Ana','SF'],['Ben','Miami'],['Cleo','SF'],['Dev','Austin']],f=F(['w','friends',['name','city','full_city'],R.map(r=>[...r,''])]);f.say('CASE adds a <b>new column</b>. The original city stays as it was.',{L:[1]});R.forEach((r,p)=>{const ok=r[1]==='SF';f.say(`Is ${r[1]} = 'SF'? <b>${ok?'Yes.':'No.'}</b>`,{ms:1100,b:{w:p},m:{[`w.${p}.1`]:ok?'g':'r'},L:[2]});f.put('w',p,[ok?'San Francisco':r[1]],2);f.say(ok?'Write the THEN value.':`ELSE: copy the city, ${r[1]}.`,{ms:1400,b:{w:p},m:{[`w.${p}.2`]:ok?'g':'y'},L:[ok?2:3]})});f.say('Done.',{ms:2600});return f},note:`<p>The parts: <code>CASE</code> starts it, <code>WHEN … THEN …</code> is one rule, <code>ELSE</code> is the fallback, <code>END</code> closes it, and <code>AS</code> names the new column. All results should share one data type.</p>`},
+{id:'case-no-else',title:'Leaving out ELSE',q:'What if nothing matches?',sql:"SELECT item, code,\n  CASE\n    WHEN code = 'H' THEN 'hot'\n    WHEN code = 'C' THEN 'cold'\n  END AS temp\nFROM drinks;",go:()=>cas({title:'drinks',cols:['item','code'],rows:[['latte','H'],['frappe','C'],['bagel','-'],['tea','H']],out:'temp',br:[[2,r=>r[1]==='H',r=>`code '${r[1]}' = 'H'`,'hot'],[3,r=>r[1]==='C',r=>`code '${r[1]}' = 'C'`,'cold']],elL:4}),note:`<p>Without <code>ELSE</code>, unmatched rows silently become <code>NULL</code>. Adding <code>ELSE 'unknown'</code> makes surprises easy to spot.</p>`},
+{id:'case-order',title:'First match wins',q:'Label each order big, medium or small.',sql:"SELECT customer, spend,\n  CASE\n    WHEN spend >= 50 THEN 'big'\n    WHEN spend >= 30 THEN 'medium'\n    ELSE 'small'\n  END AS size\nFROM orders;",go:()=>cas({title:'orders',cols:['customer','spend'],rows:OD.map(r=>[r[0],r[3]]),out:'size',br:[[2,r=>r[1]>=50,r=>`${r[1]} &ge; 50`,'big'],[3,r=>r[1]>=30,r=>`${r[1]} &ge; 30`,'medium']],els:'small',elL:4}),note:`<p>80 is also at least 30, but it never reaches that line. If you put <code>&gt;= 30</code> first, nothing would ever be labelled big. Write the strictest rule first.</p>`},
+{id:'case-pivot',title:'CASE inside SUM',q:'Turn states into columns.',sql:"SELECT\n  SUM(CASE WHEN state = 'CA'\n      THEN spend ELSE 0 END) AS ca,\n  SUM(CASE WHEN state = 'NY'\n      THEN spend ELSE 0 END) AS ny\nFROM orders;",go(){const X=OD.map(r=>[r[1],r[3]]),f=F(['a','orders',['state','spend'],X],['r','result',['ca','ny'],blank(1,2)]),t=[0,0];f.put('r',0,t);X.forEach((r,p)=>{const c=r[0]==='CA'?0:1;t[c]+=r[1];f.put('r',0,t);f.say(`${r[0]}: add <b>${r[1]}</b> to the ${c?'ny':'ca'} column and 0 to the other.`,{b:{a:p},m:{[`a.${p}`]:'y',[`r.0.${c}`]:'g'},L:c?[3,4]:[1,2]})});f.say('Done. Two groups, laid out sideways.',{ms:3000});return f},note:`<p>This is called conditional aggregation, or a manual pivot. It works in every database and lets one query calculate many differently filtered totals.</p>`},
+{id:'coalesce',title:'COALESCE',q:'What is the best way to contact each person?',sql:"SELECT name, phone, email,\n  COALESCE(phone, email,\n           'none') AS contact\nFROM people;",go:coal,note:`<p>Give it as many values as you like, in order of preference. All of them should share one data type. If every value is <code>NULL</code>, the result is <code>NULL</code>, which is why a plain fallback at the end is useful.</p><p>Only <code>NULL</code> is skipped. An empty string <code>''</code> or a <code>0</code> counts as a real value. To treat blanks as missing, use <code>COALESCE(NULLIF(phone, ''), email)</code>.</p>`,alt:['The same thing, written with CASE',"CASE\n  WHEN phone IS NOT NULL THEN phone\n  WHEN email IS NOT NULL THEN email\n  ELSE 'none'\nEND AS contact"]},
+{id:'coalesce-average',title:'COALESCE inside an aggregate',q:'Does a missing spend mean "unknown" or "zero"?',sql:'SELECT\n  AVG(spend) AS skip_null,\n  AVG(COALESCE(spend, 0)) AS null_as_0\nFROM orders;',go:coalAvg,note:`<p>Neither answer is wrong. Use 0 when missing really means none, such as a customer with no orders after a left join. Leave the <code>NULL</code> when the value exists but was not recorded, or you will drag the average down.</p>`}]},
+{id:'windows',t:'Window functions',p:'A window function calculates across several rows without collapsing them. Every row stays, and gains a new column. The OVER clause describes which rows each calculation can see, drawn below as a heavy outline.',
+ x:`<h3>The three parts of OVER</h3><pre class="sql alt" data-s="function(...) OVER (\n  PARTITION BY ...  -- restart for each group\n  ORDER BY ...      -- line the rows up\n  ROWS BETWEEN ... AND ...  -- the frame\n)"></pre><p style="margin-top:14px">All three are optional, and each one narrows or arranges what the function sees. Window functions run late in a query, which explains why you cannot use them in <code>WHERE</code>:</p><ol class="flow"><li>FROM</li><li>WHERE</li><li>GROUP BY</li><li>HAVING</li><li class="hot">windows</li><li>DISTINCT</li><li>ORDER BY</li><li>LIMIT</li></ol>`,l:[
+{id:'over-empty',title:'OVER () with nothing inside',q:"Put the grand total next to each day's sales.",sql:'SELECT day, sales,\n  SUM(sales) OVER () AS total\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[oSum(D,1,'total',()=>[0,5],[1])],end:'Done. SUM with GROUP BY would leave one row. OVER keeps all six.'}),note:`<p>Empty parentheses mean "look at every row". This is the clearest view of the difference between a window and an aggregate: the maths is the same, but the rows are not collapsed. It makes percent-of-total easy: <code>sales * 100.0 / SUM(sales) OVER ()</code>.</p>`},
+{id:'over-order-by',title:'OVER with ORDER BY only',q:'What is the running total?',sql:'SELECT day, sales,\n  SUM(sales) OVER (\n    ORDER BY day\n  ) AS running\nFROM daily;',go:()=>win({cols:dc,rows:D,shuf:[3,0,5,1,4,2],Lo:[2],outs:[oSum(D,1,'running',i=>[0,i],[1,2],i=>i?'The window <b>grows</b> by one row.':'The window starts at the first row.')],end:'Done. The last running total equals the grand total.'}),note:`<p>Adding <code>ORDER BY</code> changes the default window from "everything" to "everything <b>up to this row</b>". That is why the same <code>SUM</code> becomes a running total.</p><p>This <code>ORDER BY</code> only controls the calculation. To guarantee the order of the final output, add another one at the end of the query.</p>`},
+{id:'over-partition-by',title:'OVER with PARTITION BY only',q:"Put each shop's total next to its rows.",sql:'SELECT shop, day, sales,\n  SUM(sales) OVER (\n    PARTITION BY shop\n  ) AS shop_total\nFROM shops;',go:()=>win({title:'shops',cols:sc,rows:SH,part:0,Lp:[2],outs:[oSum(SH,2,'shop_total',ps,[1,2])]}),note:`<p>A partition is a wall. Rows in North never see rows in South. Think of it as <code>GROUP BY</code> that keeps the detail. With no <code>ORDER BY</code>, each row sees its entire partition.</p>`},
+{id:'over-partition-order',title:'PARTITION BY and ORDER BY together',q:'What is the running total within each shop?',sql:'SELECT shop, day, sales,\n  SUM(sales) OVER (\n    PARTITION BY shop\n    ORDER BY day\n  ) AS running\nFROM shops;',go:()=>win({title:'shops',cols:sc,rows:SH,part:0,shuf:[4,0,5,2,3,1],Lp:[2],Lo:[3],outs:[oSum(SH,2,'running',i=>[ps(i)[0],i],[1,2,3],i=>i===3?'New shop: the window <b>resets</b>.':i?'The window grows.':'Start at the first row of North.')]}),note:`<p>Read it aloud: "for each shop, in day order, add up sales so far". The window grows inside a partition and starts again at the next wall. This is the most common shape in real analytics work.</p>`},
+{id:'ranking',title:'ROW_NUMBER, RANK and DENSE_RANK',q:'What place did everyone finish, and what about ties?',sql:'SELECT name, pts,\n  ROW_NUMBER() OVER w AS rn,\n  RANK()       OVER w AS rk,\n  DENSE_RANK() OVER w AS dr\nFROM scores\nWINDOW w AS (ORDER BY pts DESC);',go(){const mk=(name,V,L,c)=>({name,L:[L],fr:i=>[0,i],val:i=>V[i],cap:i=>c[i]});return win({title:'scores',cols:['name','pts'],rows:PL,outs:[mk('rn',[1,2,3,4,5],2,['ROW_NUMBER: 1','ROW_NUMBER: 2','ROW_NUMBER: <b>3</b>, even though Cleo tied with Ben.','ROW_NUMBER: 4','ROW_NUMBER: 5']),mk('rk',[1,2,2,4,5],3,['RANK: 1','RANK: 2','RANK: <b>2</b>. A tie shares the same place.','RANK: <b>4</b>. Third place is skipped because two people share second.','RANK: 5']),mk('dr',[1,2,2,3,4],4,['DENSE_RANK: 1','DENSE_RANK: 2','DENSE_RANK: <b>2</b>. Also a shared place.','DENSE_RANK: <b>3</b>. No gap after the tie.','DENSE_RANK: 4'])],end:'Done. They only disagree when there is a tie.'})},note:`<ul><li><code>ROW_NUMBER</code> is always unique. Which tied row comes first is arbitrary unless you add a tiebreaker, such as <code>ORDER BY pts DESC, name</code>.</li><li><code>RANK</code> works like the Olympics: two silvers, no bronze.</li><li><code>DENSE_RANK</code> never leaves gaps, so it suits "the three highest prices".</li></ul><p>The <code>WINDOW</code> clause names a window once so you can reuse it. PostgreSQL, MySQL 8, SQLite and DuckDB support it, and so do BigQuery and SQL Server 2022.</p>`},
+{id:'top-n',title:'Top N per group',q:'What are the two best sellers in each shop?',sql:'WITH ranked AS (\n  SELECT shop, item, sold,\n    ROW_NUMBER() OVER (\n      PARTITION BY shop\n      ORDER BY sold DESC\n    ) AS rn\n  FROM menu\n)\nSELECT * FROM ranked\nWHERE rn <= 2;',go:topn,note:`<p>Number the rows inside each group, then filter on the number. It needs a CTE or subquery because <code>WHERE</code> runs before windows do. Use <code>rn = 1</code> to keep only the latest record per customer, or to remove duplicates.</p><p>Snowflake, BigQuery, Databricks and DuckDB let you skip the CTE with <code>QUALIFY rn &lt;= 2</code>.</p>`},
+{id:'lag',title:'LAG',q:"What were yesterday's sales?",sql:'SELECT day, sales,\n  LAG(sales) OVER (\n    ORDER BY day\n  ) AS prev\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[peek(D,1,-1,'prev',[1,2])],end:'Done. Each value has shifted down by one row.'}),note:`<p><code>LAG</code> reads a value from an earlier row. "Earlier" only means something once rows are sorted, so <code>ORDER BY</code> is essential. Note that it goes back one <b>row</b>, not one day. If a date is missing, you get the previous row that exists.</p>`},
+{id:'lead',title:'LEAD',q:'What are the next day\'s sales?',sql:'SELECT day, sales,\n  LEAD(sales) OVER (\n    ORDER BY day\n  ) AS next\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[peek(D,1,1,'next',[1,2])],end:'Done. Each value has shifted up by one row.'}),note:`<p><code>LEAD</code> is <code>LAG</code> facing forwards. It is handy for turning a list of events into intervals: the next event's start time is this event's end time.</p>`},
+{id:'lag-change',title:'LAG for change, within each group',q:'How much did sales change from the day before?',sql:'SELECT shop, day, sales,\n  sales - LAG(sales) OVER (\n    PARTITION BY shop\n    ORDER BY day\n  ) AS change\nFROM shops;',go(){const o=peek(SH,2,-1,'change',[1,2,3],'NULL',i=>ps(i)[0]);return win({title:'shops',cols:sc,rows:SH,part:0,Lp:[2],outs:[{...o,val:(i,a,z)=>a>z?'NULL':SH[i][2]-SH[a][2],cap:(i,a,z)=>a>z?(i?'LAG <b>cannot cross the wall</b> into North, so the first South row is NULL.':'First row, nothing before it. The result is NULL.'):`${SH[i][2]} − ${SH[a][2]} = <b>${SH[i][2]-SH[a][2]}</b>`}]})},note:`<p>Without <code>PARTITION BY shop</code>, the first South row would be compared with the last North row and report a change that never happened.</p>`},
+{id:'lag-offset',title:'LAG with an offset and a default',q:'What were sales two days ago, or 0 if unknown?',sql:'SELECT day, sales,\n  LAG(sales, 2, 0) OVER (\n    ORDER BY day\n  ) AS two_ago\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[peek(D,1,-2,'two_ago',[1,2],'0')]}),note:`<p>The arguments are the column, how many rows to move, and what to use when you fall off the edge. For weekly comparisons on complete daily data, use an offset of 7. <code>LEAD</code> takes the same arguments.</p>`},
+{id:'moving-average',title:'ROWS 2 PRECEDING: moving average',q:'What is the 3-day moving average?',sql:'SELECT day, sales,\n  AVG(sales) OVER (\n    ORDER BY day\n    ROWS BETWEEN 2 PRECEDING\n             AND CURRENT ROW\n  ) AS avg_3d\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[oAvg(D,1,'avg_3d',i=>[Math.max(0,i-2),i],[3,4],i=>i>2?'The window <b>slides</b>: one row enters, one leaves.':i?'The window grows until it holds 3 rows.':'Two rows back do not exist yet.')]}),note:`<p>The <b>frame</b> limits how much of the partition is visible. This one has a fixed size and slides. The first two rows have a smaller window, so treat those averages with care. <code>ROWS 2 PRECEDING</code> is a shorter way to write the same frame.</p>`},
+{id:'preceding-following',title:'1 PRECEDING AND 1 FOLLOWING',q:'Smooth each day using its neighbours on both sides.',sql:'SELECT day, sales,\n  AVG(sales) OVER (\n    ORDER BY day\n    ROWS BETWEEN 1 PRECEDING\n             AND 1 FOLLOWING\n  ) AS smooth\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[oAvg(D,1,'smooth',i=>[Math.max(0,i-1),Math.min(5,i+1)],[3,4],i=>i===0?'No row before, so only two rows are visible.':i===5?'No row after, so the window shrinks.':'One row back, this row, one row ahead.')]}),note:`<p>A centred window follows peaks without the delay of a trailing one. It uses future rows, so it suits analysing history and not live reporting.</p>`},
+{id:'unbounded-preceding',title:'UNBOUNDED PRECEDING to CURRENT ROW',q:'What is the best day so far?',sql:'SELECT day, sales,\n  MAX(sales) OVER (\n    ORDER BY day\n    ROWS BETWEEN UNBOUNDED PRECEDING\n             AND CURRENT ROW\n  ) AS record\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[{name:'record',L:[3,4],fr:i=>[0,i],move:i=>i?'The top edge stays fixed. The bottom edge follows the current row.':'Unbounded preceding: the window is pinned to the first row.',val:(i,a,z)=>Math.max(...plus(D,a,z,1)),cap:(i,a,z)=>`Largest of ${plus(D,a,z,1).join(', ')} is <b>${Math.max(...plus(D,a,z,1))}</b>.`}]}),note:`<p><code>UNBOUNDED PRECEDING</code> means "all the way back to the start of the partition". This is the frame behind running totals. Writing it out is good practice, because the default frame treats ties differently, as shown further down.</p>`},
+{id:'unbounded-following',title:'CURRENT ROW to UNBOUNDED FOLLOWING',q:'How much is still to come, including today?',sql:'SELECT day, sales,\n  SUM(sales) OVER (\n    ORDER BY day\n    ROWS BETWEEN CURRENT ROW\n             AND UNBOUNDED FOLLOWING\n  ) AS remaining\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[oSum(D,1,'remaining',i=>[i,5],[3,4],i=>i?'The window <b>shrinks</b> from the top.':'Unbounded following: the window reaches the last row.')]}),note:`<p>The mirror image of a running total. Use it for stock left to ship, budget left to spend, or countdowns.</p>`},
+{id:'first-value',title:'FIRST_VALUE',q:'Compare each day with the first day in its shop.',sql:'SELECT shop, day, sales,\n  FIRST_VALUE(sales) OVER (\n    PARTITION BY shop\n    ORDER BY day\n  ) AS first\nFROM shops;',go:()=>win({title:'shops',cols:sc,rows:SH,part:0,Lp:[2],outs:[{name:'first',L:[1,2,3],fr:i=>[ps(i)[0],i],val:(i,a)=>SH[a][2],cap:(i,a)=>`The top of the window is <b>${SH[a][2]}</b>.`}]}),note:`<p>It returns the value at the top edge of the window. Subtract or divide by it to index everything to a starting point. <code>NTH_VALUE(sales, 2)</code> does the same for any position.</p>`},
+{id:'last-value-trap',title:'The LAST_VALUE trap',q:'Why does LAST_VALUE just repeat the current row?',sql:'SELECT day, sales,\n  LAST_VALUE(sales) OVER (\n    ORDER BY day\n  ) AS last\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[{name:'last',L:[1,2],fr:i=>[0,i],val:(i,a,z)=>D[z][1],cap:(i,a,z)=>`The window ends at the current row, so the last value is <b>${D[z][1]}</b>.`}],end:'Done, and not useful. The window never reached the real last row.'}),note:`<p>Nothing is broken. With <code>ORDER BY</code>, the default frame ends at the current row, so the "last" value you can see is your own. The next example fixes it.</p>`},
+{id:'unbounded-both',title:'UNBOUNDED PRECEDING to UNBOUNDED FOLLOWING',q:'What is the true last value?',sql:'SELECT day, sales,\n  LAST_VALUE(sales) OVER (\n    ORDER BY day\n    ROWS BETWEEN UNBOUNDED PRECEDING\n             AND UNBOUNDED FOLLOWING\n  ) AS last\nFROM daily;',go:()=>win({cols:dc,rows:D,outs:[{name:'last',L:[3,4],fr:()=>[0,5],val:()=>30,cap:i=>i?'Same full window, same bottom row: <b>30</b>.':'The window now covers everything. Its bottom row is <b>30</b>.'}]}),note:`<p>Opening both ends gives a sorted view of the whole partition. The alternative is to flip the sort and use <code>FIRST_VALUE(sales) OVER (ORDER BY day DESC)</code>.</p>`},
+{id:'rows-vs-range',title:'ROWS or RANGE: what happens with ties',q:'Why do two rows show the same running total?',sql:'SELECT day, sales,\n  SUM(sales) OVER (ORDER BY day\n    ROWS UNBOUNDED PRECEDING) AS by_rows,\n  SUM(sales) OVER (ORDER BY day\n    RANGE UNBOUNDED PRECEDING) AS by_range\nFROM ties;',go(){const T=[[1,10],[2,30],[2,20],[3,40]],a=oSum(T,1,'by_rows',i=>[0,i],[1,2]),b=oSum(T,1,'by_range',i=>[0,i===1?2:i],[3,4]);const w=(o,p)=>({...o,cap:(i,x,z)=>p+o.cap(i,x,z)+(p[1]==='A'&&i===1?' It includes the <b>other day 2 row</b> too.':'')});return win({title:'ties',cols:dc,rows:T,outs:[w(a,'ROWS: '),w(b,'RANGE: ')],end:'Done. The two columns differ only on the first day 2 row.'})},note:`<p><code>ROWS</code> counts physical rows. <code>RANGE</code> works with values, so rows with the same day enter the window together. <b>RANGE is the default</b> when you write <code>ORDER BY</code> with no frame, which causes mysterious jumps in running totals.</p><p>Some databases also offer <code>GROUPS</code>, which counts sets of tied rows, and <code>RANGE BETWEEN INTERVAL '7 days' PRECEDING</code> for true calendar windows with missing dates.</p>`},
+{id:'ntile',title:'NTILE and PERCENT_RANK',q:'Who is in the top half, and how far down is each score?',sql:'SELECT name, pts,\n  NTILE(2) OVER (\n    ORDER BY pts DESC) AS half,\n  PERCENT_RANK() OVER (\n    ORDER BY pts DESC) AS pct\nFROM scores;',go:()=>win({title:'scores',cols:['name','pts'],rows:PL,outs:[{name:'half',L:[2,3].map(x=>x-0),fr:()=>[0,4],val:i=>i<3?1:2,cap:i=>i<3?'NTILE(2) deals 5 rows into 2 buckets. The first gets the extra row: bucket <b>1</b>.':'The first bucket is full, so this is bucket <b>2</b>.'},{name:'pct',L:[4,5],fr:()=>[0,4],val:i=>['0','0.25','0.25','0.75','1'][i],cap:i=>`(rank ${[1,2,2,4,5][i]} − 1) / (5 rows − 1) = <b>${[0,.25,.25,.75,1][i]}</b>`}]}),note:`<p><code>NTILE(4)</code> gives quartiles and <code>NTILE(100)</code> percentiles. It balances bucket sizes, so tied scores can land in different buckets. <code>PERCENT_RANK</code> runs from 0 to 1 and treats ties equally. <code>CUME_DIST</code> is a close relative: the share of rows at or before this one.</p>`}
+]},
+{id:'claw',t:'PySpark first(): the claw machine',p:'Picture each first() call as a claw hanging over one column. Every claw works over the same sorted window. It goes down from the top, grabs one value and brings it back. The output row is whatever the claws are holding, in the order you listed them.',l:[
+{id:'claw-first',py:1,title:'first() with ignorenulls=True',q:'How do several first() calls build one complete row?',sql:pyc('True'),go:()=>claws(1),note:`<p>The list builds one <code>first()</code> per column, exactly as if you had written it six times. Each claw looks at <b>its own column only</b>. Claws 1, 2, 3 and 6 stop at the top row. Claws 4 and 5 find NULL there and carry on to row 2.</p><ul><li>The window is defined once and shared by every <code>first()</code>. Spark groups expressions with the same window, so six claws do not mean six sorts.</li><li><code>orderBy</code> decides what "first" means. Without it, the result can change from run to run.</li><li>The finished row mixes sources: supp_2's name with supp_4's price. That is right for filling gaps. If you need one real, untouched row, use <code>row_number()</code> and keep number 1.</li><li>A column with no <code>first()</code> has no claw. It keeps its own value on every row, which can stop <code>dropDuplicates()</code> from collapsing them.</li></ul>`,sqls:[['The same thing in Spark SQL',sqlc(1),'<p>Line for line: <code>first(c, ignorenulls=True)</code> is <code>FIRST_VALUE(c) IGNORE NULLS</code>, and <code>dropDuplicates()</code> is <code>SELECT DISTINCT</code>. BigQuery and DuckDB want <code>IGNORE NULLS</code> inside the parentheses.</p><p>With more than one product, add <code>product</code> to the select in either version, so you can tell the rows apart.</p>'],['Shorter: GROUP BY, with no window at all',sqlg,'<p>Read each line as "the price from the lowest-ranked row that has one". <code>GROUP BY</code> already gives one row per product, so there is nothing to deduplicate. This version runs in Spark and Databricks.</p>']]},
+{id:'claw-nulls',py:1,title:'first() without ignorenulls',q:'What if the top row has gaps?',sql:pyc('False'),go:()=>claws(0),sqls:[['The same thing in Spark SQL',sqlc(0),'<p>The only change is that <code>IGNORE NULLS</code> is gone.</p>']],note:`<p><code>ignorenulls</code> is <code>False</code> by default. A claw then takes whatever is on the top row, even if it is nothing. Choose this when a NULL in the best row is meaningful and should be kept.</p>`},
+{id:'claw-frame',py:1,title:'When the claw cannot reach',q:'Why do I still get NULLs, or more than one row?',sql:'w = (Window\n  .partitionBy("product")\n  .orderBy("rank"))\n\nout = df.select(\n  F.first("price", ignorenulls=True)\n    .over(w).alias("grabbed")\n).dropDuplicates()',go:clawTrap,sqls:[['The same mistake in Spark SQL','SELECT DISTINCT\n  FIRST_VALUE(price) IGNORE NULLS\n    OVER w AS grabbed\nFROM products\nWINDOW w AS (\n  PARTITION BY product\n  ORDER BY rank\n);','<p>There is no <code>ROWS BETWEEN</code> line, so this also returns two rows: 19.99 and NULL.</p>']],note:`<p>Adding <code>orderBy</code> without a frame gives you the default one: from the start of the partition <b>to the current row</b>. For the top row, that is a window of one, so the claw cannot reach the 19.99 below it.</p><p>The fix is the line used in the first example: <code>.rowsBetween(Window.unboundedPreceding, Window.unboundedFollowing)</code>. It lets every claw reach the bottom.</p>`}
+]},
+{id:'nested',t:'Structs and arrays',p:'A cell can hold more than one value. An array is an ordered list of the same kind of thing, written here as [latte, tea]. A struct is a small record with named fields, written here as {latte, 2}. These examples use Spark SQL, which also runs in Databricks.',l:[
+{id:'struct-make',lang:'Spark SQL',title:'Make a struct',q:'How do I group related columns into one?',sql:'SELECT name,\n  STRUCT(city, zip) AS address\nFROM people;',go:structMake,sqls:pyx('out = people.select(\n  "name",\n  struct("city", "zip").alias("address"))'),note:`<p>The fields keep their column names, so this struct has <code>city</code> and <code>zip</code>. To choose your own names, use <code>NAMED_STRUCT('town', city, 'post', zip)</code>.</p><p>Fields can have different types, which is the main difference from an array.</p>`},
+{id:'struct-query',lang:'Spark SQL',title:'Query a struct',q:'What are the zip codes of customers in Rome?',sql:"SELECT name, address.zip AS zip\nFROM customers\nWHERE address.city = 'Rome';",go:structQuery,sqls:pyx('out = (customers\n  .where(col("address.city") == "Rome")\n  .select("name",\n    col("address.zip").alias("zip")))'),note:`<p>Use a dot to reach a field, and another dot for a struct inside a struct. <code>SELECT address.*</code> turns every field back into its own column.</p>`},
+{id:'array-make',lang:'Spark SQL',title:'Make an array',q:'How do I put each customer\'s items in one row?',sql:'SELECT customer,\n  COLLECT_LIST(item) AS items\nFROM orders\nGROUP BY customer;',go:()=>collect(0),sqls:pyx('out = (orders.groupBy("customer")\n  .agg(collect_list("item")\n    .alias("items")))'),note:`<ul><li><code>COLLECT_LIST</code> keeps duplicates. <code>COLLECT_SET</code> removes them.</li><li>Both skip NULLs, and neither promises an order. Wrap it in <code>SORT_ARRAY(…)</code> if order matters.</li><li>To build an array from columns in one row, use <code>ARRAY(col1, col2)</code>.</li></ul>`},
+{id:'array-query',lang:'Spark SQL',title:'Query an array',q:'What is in each basket?',sql:"SELECT customer,\n  items[0] AS top,\n  SIZE(items) AS n,\n  ARRAY_CONTAINS(items, 'tea') AS has_tea\nFROM baskets;",go:arrQuery,sqls:pyx('out = baskets.select("customer",\n  col("items")[0].alias("top"),\n  size("items").alias("n"),\n  array_contains("items", "tea")\n    .alias("has_tea"))'),note:`<p>Square brackets count from <b>0</b>, but <code>ELEMENT_AT(items, 1)</code> counts from <b>1</b>, and <code>-1</code> means the last one.</p><p>In Spark 4, asking for a position that does not exist is an error by default. <code>GET(items, 5)</code> returns NULL instead.</p>`},
+{id:'array-of-structs-make',lang:'Spark SQL',title:'Make an array of structs',q:'How do I keep each item with its quantity?',sql:'SELECT customer,\n  COLLECT_LIST(\n    STRUCT(item, qty)\n  ) AS items\nFROM order_lines\nGROUP BY customer;',go:()=>collect(1),sqls:pyx('out = (order_lines.groupBy("customer")\n  .agg(collect_list(\n    struct("item", "qty"))\n    .alias("items")))'),note:`<p>This is the shape of most JSON: a parent with a list of child records. It is safer than two parallel arrays, one of items and one of quantities, because the pairs cannot get out of step.</p>`},
+{id:'array-of-structs-query',lang:'Spark SQL',title:'Query an array of structs',q:'How do I read it without unpacking it?',sql:'SELECT customer,\n  items[0].item AS top,\n  items.item AS names,\n  FILTER(items, x -> x.qty > 1)\n    AS multi\nFROM baskets;',go:aosQuery,sqls:pyx('out = baskets.select("customer",\n  col("items")[0]["item"]\n    .alias("top"),\n  col("items.item").alias("names"),\n  filter("items",\n    lambda x: x["qty"] > 1)\n    .alias("multi"))'),note:`<p>Read a path from left to right: <code>items</code> is an array, <code>[0]</code> picks a struct, and <code>.item</code> picks a field.</p><p>The <code>x -> …</code> part is a small function run on each element. <code>TRANSFORM</code> changes every element in the same way, and <code>EXISTS(items, x -> x.qty > 1)</code> answers true or false.</p>`},
+{id:'explode',lang:'Spark SQL',title:'EXPLODE',q:'How do I get one row per item?',sql:'SELECT customer,\n  EXPLODE(items) AS item\nFROM baskets;',go:explode,sqls:pyx('out = baskets.select("customer",\n  explode("items").alias("item"))'),note:`<ul><li>The other columns are <b>repeated</b> on each new row, so totals such as <code>SUM(order_total)</code> will be too high after an explode.</li><li>Empty and NULL arrays vanish. Use <code>EXPLODE_OUTER</code> to keep Cleo with a NULL item.</li><li><code>POSEXPLODE</code> also returns each element's position.</li><li>PostgreSQL and BigQuery call this <code>UNNEST</code>.</li></ul>`},
+{id:'explode-structs',lang:'Spark SQL',title:'EXPLODE an array of structs',q:'How do I turn nested records back into a normal table?',sql:'SELECT customer, i.item, i.qty\nFROM baskets\nLATERAL VIEW\n  EXPLODE(items) AS i;',go:explodeStruct,sqls:[...pyx('out = (baskets\n  .select("customer",\n    explode("items").alias("i"))\n  .select("customer",\n    "i.item", "i.qty"))'),['A shortcut that does both steps','SELECT customer,\n  INLINE(items)\nFROM baskets;','']],note:`<p>Two layers need two steps: <code>EXPLODE</code> removes the array, and dots open the struct. <code>LATERAL VIEW</code> gives the exploded value a name that the rest of the query can use.</p>`},
+{id:'flatten',lang:'Spark SQL',title:'FLATTEN',q:'How do I merge a list of lists?',sql:'SELECT customer,\n  FLATTEN(baskets) AS items\nFROM visits;',go:flat,sqls:pyx('out = visits.select("customer",\n  flatten("baskets").alias("items"))'),note:`<p><code>FLATTEN</code> only works on an array of arrays, and it removes <b>one</b> level. A plain array gives an error. If any inner array is NULL, the whole result is NULL.</p><p>You often need it after <code>COLLECT_LIST</code> on a column that already holds arrays.</p>`},
+{id:'explode-vs-flatten',lang:'Spark SQL',title:'EXPLODE vs FLATTEN',q:'Which one do I need?',sql:'SELECT customer,\n  EXPLODE(baskets) AS x\nFROM visits;\n\nSELECT customer,\n  FLATTEN(baskets) AS x\nFROM visits;\n\nSELECT customer,\n  EXPLODE(FLATTEN(baskets)) AS x\nFROM visits;',go:exVsFl,sqls:pyx('a = visits.select("customer",\n  explode("baskets").alias("x"))\nb = visits.select("customer",\n  flatten("baskets").alias("x"))\nc = visits.select("customer",\n  explode(flatten("baskets")).alias("x"))'),note:`<ul><li><code>EXPLODE</code> changes the number of <b>rows</b>.</li><li><code>FLATTEN</code> changes the <b>shape of a cell</b> and leaves the rows alone.</li></ul><p><b>Watch the names.</b> In Snowflake, <code>FLATTEN</code> means what Spark calls <code>EXPLODE</code>: it creates rows. People also say "flatten" loosely for turning any nested data into a plain table.</p>`}
+]},
+{id:'pyspark-patterns',t:'PySpark patterns',p:'Two habits keep longer PySpark jobs readable: add several columns with one withColumns call, and split the work into small functions chained with .transform().',l:[
+{id:'with-columns',py:1,title:'withColumns instead of repeated withColumn',q:'How do I add several columns at once?',sql:'out = lines.withColumns({\n  "total":\n    F.col("price") * F.col("qty"),\n  "bulk": F.col("qty") >= 3,\n})',go:wcols,sqls:[['The same thing in SQL','SELECT *,\n  price * qty AS total,\n  qty >= 3 AS bulk\nFROM lines;','']],note:`<p>Each <code>withColumn</code> call adds a layer to the query plan. A handful is harmless, but hundreds in a loop can make planning very slow. One <code>withColumns</code> call adds a single layer.</p><p><b>Watch out when you overwrite a column.</b> If one call changes <code>price</code> and also builds <code>tax</code> from <code>price</code>, then <code>tax</code> uses the <b>old</b> price. Put <code>tax</code> in a second call to use the new one.</p><p>A column can use a <b>brand new</b> column from the same call in recent versions (tested in 3.5 and 4.3). A second call is clearer and works everywhere. <code>withColumns</code> itself needs Spark 3.3 or later.</p>`},
+{id:'transform-chain',py:1,title:'Chaining steps with .transform()',q:'How do I split a long job into named steps?',sql:'def paid_only(df):\n  return (df\n    .where(F.col("status") == "paid")\n    .drop("status"))\n\ndef add_totals(df):\n  return df.withColumns({\n    "total":\n      F.col("price") * F.col("qty"),\n    "bulk": F.col("qty") >= 3,\n  })\n\n\ndef over(df, amount):\n  return df.where(\n    F.col("total") > amount)\n\nout = (raw\n  .transform(paid_only)\n  .transform(add_totals)\n  .transform(over, 5))',go:pipe,sqls:[['The same thing in SQL','WITH paid_only AS (\n  SELECT customer, price, qty\n  FROM raw\n  WHERE status = \'paid\'\n),\nadd_totals AS (\n  SELECT *,\n    price * qty AS total,\n    qty >= 3 AS bulk\n  FROM paid_only\n)\nSELECT *\nFROM add_totals\nWHERE total > 5;','<p>Each function lines up with one CTE.</p>']],note:`<ul><li>Without it you would write <code>over(add_totals(paid_only(raw)), 5)</code>, which reads inside out.</li><li>Each function takes a DataFrame and returns one, so you can test it alone and reuse it elsewhere.</li><li>Extra arguments follow the function name, as in <code>.transform(over, 5)</code>.</li><li>Nothing runs until an action such as <code>.show()</code> or <code>.write</code>. Spark still optimizes the whole chain as one query, so splitting it up costs nothing.</li></ul>`}
+]}];
+C[4].l.forEach(l=>{if(l.id==='ntile')l.go=(g=>()=>{const f=g();f.fr.forEach(x=>{if(x.L[0]===2)x.L=[1,2];if(x.L[0]===4)x.L=[3,4]});return f})(l.go)});
+// Frame playground
+const FO=[[-99,'UNBOUNDED PRECEDING'],[-2,'2 PRECEDING'],[-1,'1 PRECEDING'],[0,'CURRENT ROW'],[1,'1 FOLLOWING'],[2,'2 FOLLOWING'],[99,'UNBOUNDED FOLLOWING']];
+function play(s,e,fn){
+  const nm=v=>FO.find(x=>x[0]===v)[1],calc={SUM:sum,AVG:a=>sum(a)/a.length,MAX:a=>Math.max(...a),MIN:a=>Math.min(...a),COUNT:a=>a.length}[fn];
+  const fr=i=>[Math.max(0,i+s),Math.min(5,i+e)];
+  return{sql:`SELECT day, sales,\n  ${fn}(sales) OVER (\n    ORDER BY day\n    ROWS BETWEEN ${nm(s)}\n             AND ${nm(e)}\n  ) AS answer\nFROM daily;`,go:()=>win({cols:dc,rows:D,outs:[{name:'answer',L:[3,4],fr,val:(i,a,z)=>a>z?(fn==='COUNT'?0:'NULL'):calc(plus(D,a,z,1)),cap:(i,a,z)=>a>z?`The window is <b>empty</b> here, so ${fn} returns ${fn==='COUNT'?0:'NULL'}.`:`${fn} of ${plus(D,a,z,1).join(', ')} = <b>${num(calc(plus(D,a,z,1)))}</b>`}]})};
+}
+if(typeof module!=='undefined')module.exports={C,play};
+
+</script>
+<script>
+// PySpark version of each SQL example: id -> [code, note?]. Every snippet leaves its answer in `out`.
+const JN=(how,n)=>[`out = customers.join(\n  orders,\n  F.col("name") == F.col("customer"),\n  "${how}")`,n];
+const W1='w = Window.orderBy("day")',WP='w = (Window.partitionBy("shop")\n  .orderBy("day"))';
+const wc=(t,w,name,e)=>`${w}\n\nout = ${t}.withColumn("${name}",\n  ${e}.over(w))`;
+const fr=(a,b)=>`w = (Window.orderBy("day")\n  .rowsBetween(${a}, ${b}))`,UP='\n    Window.unboundedPreceding',UF='\n    Window.unboundedFollowing',CR='\n    Window.currentRow';
+const PY_CODE={
+'inner-join':JN('inner'),'left-join':JN('left'),'right-join':JN('right'),'full-outer-join':JN('full'),
+'left-semi-join':JN('left_semi'),'left-anti-join':JN('left_anti'),
+'not-in-null':['names = [r.customer for r\n         in orders.collect()]\n\n# The trap: names contains None\nout = (customers.select("name")\n  .where(~F.col("name").isin(names)))\n\n# The safe way\nsafe = (customers.join(orders,\n    F.col("name") == F.col("customer"),\n    "left_anti")\n  .select("name"))','<code>isin</code> has the same NULL problem as <code>NOT IN</code>. The anti join does not, and it keeps the work in Spark instead of collecting the list to the driver.'],
+'cross-join':['out = sizes.crossJoin(drinks)'],
+'self-join':['e = staff.alias("e")\nm = staff.alias("m")\n\nout = (e.join(m,\n    F.col("e.boss_id") == F.col("m.id"),\n    "left")\n  .select("e.name",\n    F.col("m.name").alias("boss")))'],
+'on-vs-where':['same = F.col("name") == F.col("customer")\nlatte = F.col("item") == "latte"\n\n# Loses customers\nout = (customers\n  .join(orders, same, "left")\n  .where(latte))\n\n# Keeps all four\nkeep = customers.join(\n  orders, same & latte, "left")'],
+'union-all':['out = online_buyers.union(store_buyers)','Careful: <code>.union()</code> in PySpark behaves like <code>UNION ALL</code>. Use <code>.unionByName()</code> to line columns up by name.'],
+'union':['out = (online_buyers\n  .union(store_buyers)\n  .distinct())'],
+'count-rows':['out = orders.agg(\n  F.count("*").alias("n"))'],
+'count-column':['out = orders.agg(\n  F.count("spend").alias("n"))'],
+'group-by':['out = (orders.groupBy("state")\n  .agg(F.count("*").alias("n")))'],
+'group-by-two':['out = (orders.groupBy("state", "city")\n  .agg(F.count("*").alias("n")))'],
+'sum':['out = orders.agg(\n  F.sum("spend").alias("total"))'],
+'avg':['out = (orders.groupBy("state")\n  .agg(F.avg("spend").alias("avg")))'],
+'having':['out = (orders.groupBy("state")\n  .agg(F.sum("spend").alias("total"))\n  .where(F.col("total") > 110))','There is no separate HAVING. A <code>.where()</code> after <code>.agg()</code> does that job.'],
+'subquery-from':['totals = (orders.groupBy("state")\n  .agg(F.sum("spend").alias("total")))\n\nout = totals.agg(\n  F.avg("total").alias("avg_total"))'],
+'subquery-single':['avg = orders.agg(\n  F.avg("spend")).first()[0]\n\nout = orders.where(\n  F.col("spend") > avg)','<code>.first()[0]</code> runs the inner query and brings the single value back to Python.'],
+'subquery-error':['vip = vips.select("customer").first()[0]\n\nout = orders.where(\n  F.col("customer") == vip)','No error here, which is worse: <code>.first()</code> quietly picks one VIP and ignores the rest. Use the semi join in the next example.'],
+'subquery-in':['out = orders.join(\n  vips, "customer", "left_semi")'],
+'correlated':['w = Window.partitionBy("state")\n\nout = (orders\n  .withColumn("state_avg",\n    F.avg("spend").over(w))\n  .where(\n    F.col("spend") > F.col("state_avg"))\n  .drop("state_avg"))'],
+'cte':['totals = (orders.groupBy("state")\n  .agg(F.sum("spend").alias("total")))\n\nout = totals.where(F.col("total") > 110)','A variable plays the part of the CTE name.'],
+'multiple-ctes':['def ca_orders(df):\n  return (df\n    .where(F.col("state") == "CA")\n    .select("customer", "spend"))\n\ndef add_average(df):\n  return df.crossJoin(df.agg(\n    F.avg("spend").alias("avg_spend")))\n\ndef big_orders(df):\n  return (df\n    .where(F.col("spend")\n           > F.col("avg_spend"))\n    .drop("avg_spend"))\n\nout = (orders\n  .transform(ca_orders)\n  .transform(add_average)\n  .transform(big_orders)\n  .orderBy(F.col("spend").desc()))','Each CTE becomes a small function, and <code>.transform()</code> chains them in reading order. There is an animated example under PySpark patterns.'],
+'recursive-cte':['out = spark.range(1, 6).toDF("n")','A recursive CTE is not needed to count: <code>range</code> stops before its second number.'],
+'recursive-hierarchy':['step = (staff\n  .where(F.col("boss_id").isNull())\n  .select("id", "name",\n    F.lit(1).alias("level")))\nout = step\n\nwhile not step.isEmpty():\n  step = (staff.alias("s")\n    .join(step.alias("t"),\n      F.col("s.boss_id") == F.col("t.id"))\n    .select("s.id", "s.name",\n      (F.col("t.level") + 1)\n        .alias("level")))\n  out = out.union(step)','The DataFrame version is an ordinary Python loop with the same anchor and the same stopping rule. For deep trees, checkpoint now and then so the plan does not keep growing.'],
+'case-basic':['out = friends.withColumn("full_city",\n  F.when(F.col("city") == "SF",\n         "San Francisco")\n   .otherwise(F.col("city")))'],
+'case-no-else':['out = drinks.withColumn("temp",\n  F.when(F.col("code") == "H", "hot")\n   .when(F.col("code") == "C", "cold"))','Leaving off <code>.otherwise()</code> gives NULL, just like a missing ELSE.'],
+'case-order':['out = orders.withColumn("size",\n  F.when(F.col("spend") >= 50, "big")\n   .when(F.col("spend") >= 30, "medium")\n   .otherwise("small"))'],
+'case-pivot':['def total_for(state):\n  return F.sum(\n    F.when(F.col("state") == state,\n           F.col("spend"))\n     .otherwise(0)).alias(state.lower())\n\nout = orders.agg(\n  total_for("CA"), total_for("NY"))','PySpark also has a built-in <code>.groupBy(…).pivot("state")</code>.'],
+'coalesce':['out = people.withColumn("contact",\n  F.coalesce(F.col("phone"),\n             F.col("email"),\n             F.lit("none")))','Wrap plain text in <code>F.lit()</code>. A bare <code>"none"</code> would be read as a column name.'],
+'coalesce-average':['out = orders.agg(\n  F.avg("spend").alias("skip_null"),\n  F.avg(F.coalesce(F.col("spend"),\n                   F.lit(0)))\n   .alias("null_as_0"))'],
+'over-empty':[wc('daily','w = Window.partitionBy()','total','F.sum("sales")')],
+'over-order-by':[wc('daily',W1,'running','F.sum("sales")')],
+'over-partition-by':[wc('shops','w = Window.partitionBy("shop")','shop_total','F.sum("sales")')],
+'over-partition-order':[wc('shops',WP,'running','F.sum("sales")')],
+'ranking':['w = Window.orderBy(F.col("pts").desc())\n\nout = scores.withColumns({\n  "rn": F.row_number().over(w),\n  "rk": F.rank().over(w),\n  "dr": F.dense_rank().over(w),\n})','One <code>withColumns</code> call adds all three, in place of three chained <code>withColumn</code> calls.'],
+'top-n':['def top_n(df, n):\n  w = (Window.partitionBy("shop")\n    .orderBy(F.col("sold").desc()))\n  return (df\n    .withColumn("rn",\n      F.row_number().over(w))\n    .where(F.col("rn") <= n))\n\nout = menu.transform(top_n, 2)','Extra arguments go after the function name in <code>.transform()</code>, so the same step works for any N.'],
+'lag':[wc('daily',W1,'prev','F.lag("sales")')],
+'lead':[wc('daily',W1,'next','F.lead("sales")')],
+'lag-change':[WP+'\n\nout = shops.withColumn("change",\n  F.col("sales")\n  - F.lag("sales").over(w))'],
+'lag-offset':[wc('daily',W1,'two_ago','F.lag("sales", 2, 0)')],
+'moving-average':[wc('daily',fr('-2','Window.currentRow'),'avg_3d','F.avg("sales")'),'Negative numbers mean preceding and positive numbers mean following.'],
+'preceding-following':[wc('daily',fr('-1','1'),'smooth','F.avg("sales")')],
+'unbounded-preceding':[wc('daily',fr(UP,CR),'record','F.max("sales")')],
+'unbounded-following':[wc('daily',fr(CR,UF),'remaining','F.sum("sales")')],
+'first-value':[wc('shops',WP,'first','F.first("sales")')],
+'last-value-trap':[wc('daily',W1,'last','F.last("sales")'),'The same trap: <code>orderBy</code> alone stops the window at the current row.'],
+'unbounded-both':[wc('daily',fr(UP,UF),'last','F.last("sales")')],
+'rows-vs-range':['w = Window.orderBy("day")\nstart = Window.unboundedPreceding\nnow = Window.currentRow\n\nout = ties.withColumns({\n  "by_rows": F.sum("sales").over(\n    w.rowsBetween(start, now)),\n  "by_range": F.sum("sales").over(\n    w.rangeBetween(start, now)),\n})'],
+'ntile':['w = Window.orderBy(F.col("pts").desc())\n\nout = scores.withColumns({\n  "half": F.ntile(2).over(w),\n  "pct": F.percent_rank().over(w),\n})'],
+'struct-make':['out = people.select(\n  "name",\n  F.struct("city", "zip")\n   .alias("address"))'],
+'struct-query':['out = (customers\n  .where(F.col("address.city") == "Rome")\n  .select("name", "address.zip"))'],
+'array-make':['out = (orders.groupBy("customer")\n  .agg(F.collect_list("item")\n        .alias("items")))'],
+'array-query':['items = F.col("items")\n\nout = (baskets\n  .withColumns({\n    "top": items[0],\n    "n": F.size(items),\n    "has_tea":\n      F.array_contains(items, "tea"),\n  })\n  .drop("items"))'],
+'array-of-structs-make':['out = (order_lines.groupBy("customer")\n  .agg(F.collect_list(\n      F.struct("item", "qty"))\n    .alias("items")))'],
+'array-of-structs-query':['items = F.col("items")\n\nout = (baskets\n  .withColumns({\n    "top": items[0]["item"],\n    "names": F.col("items.item"),\n    "multi": F.filter(items,\n      lambda x: x["qty"] > 1),\n  })\n  .drop("items"))','<code>F.filter</code> is a different tool from <code>.where()</code>: it filters the elements <b>inside</b> an array, while <code>.where()</code> filters rows.'],
+'explode':['out = baskets.select("customer",\n  F.explode("items").alias("item"))'],
+'explode-structs':['out = (baskets\n  .select("customer",\n    F.explode("items").alias("i"))\n  .select("customer",\n    F.col("i.item"), F.col("i.qty")))'],
+'flatten':['out = visits.select("customer",\n  F.flatten("baskets").alias("items"))'],
+'explode-vs-flatten':['a = visits.select("customer",\n  F.explode("baskets").alias("x"))\n\nb = visits.select("customer",\n  F.flatten("baskets").alias("x"))\n\nc = visits.select("customer",\n  F.explode(F.flatten("baskets"))\n   .alias("x"))'],
+};
+C.forEach(ch=>ch.l.forEach(l=>{const p=PY_CODE[l.id];if(!p)return;
+  l.sqls=[['The same thing in PySpark',p[0],p[1]?`<p>${p[1]}</p>`:'',1],...(l.sqls||[]).filter(a=>!a[3])]}));
+const pyFrame=(s,e,fn)=>{const n=v=>v===-99?'Window.unboundedPreceding':v===99?'Window.unboundedFollowing':v===0?'Window.currentRow':String(v);
+  return `w = (Window.orderBy("day")\n  .rowsBetween(\n    ${n(s)},\n    ${n(e)}))\n\nout = daily.withColumn("answer",\n  F.${fn.toLowerCase()}("sales").over(w))`};
+if(typeof module!=='undefined')module.exports.pyFrame=pyFrame;
+
+</script>
+<script>
+// More lessons: query order, join fan-out, sessions, MERGE, safe batch loads, Spark joins.
+const at=(sql,...ks)=>sql.split('\n').flatMap((x,i)=>ks.some(k=>x.includes(k))?[i]:[]);
+const py=(code,note)=>['The same thing in PySpark',code,note?`<p>${note}</p>`:'',1];
+
+// ---- One query, clause by clause
+function order(){
+  const X=[['CA',30],['CA',50],['NY',20],['NY',80],['TX',10],['TX',40],['WA',90]],q=this.sql,f=F(['a','orders',['state','spend'],X],['g','groups',['state','total','rk'],blank(4,3)],['r','result',['state','total','rk'],blank(3,3)]);
+  f.say('<b>1. FROM</b> loads the table. SELECT is written first but runs much later.',{ms:2600,L:at(q,'FROM'),m:Object.fromEntries(X.map((x,i)=>[`a.${i}`,'y']))});
+  X.forEach((x,i)=>{if(x[1]<=15)f.base[`a.${i}`]='x'});f.say('<b>2. WHERE</b> removes single rows. TX 10 is gone.',{ms:2300,L:at(q,'WHERE'),m:{'a.4':'r'}});
+  [['CA',80],['NY',100],['TX',40],['WA',90]].forEach((g,i)=>{f.put('g',i,g);const m={[`g.${i}`]:'g'};X.forEach((x,j)=>{if(x[0]===g[0]&&x[1]>15)m[`a.${j}`]='g'});f.say(`<b>3. GROUP BY</b> makes one row for ${g[0]}, and SUM adds it up: ${g[1]}.`,{ms:1300,L:at(q,'GROUP BY'),m,fly:[Object.keys(m).filter(k=>k[0]==='a'),`g.${i}`]})});
+  f.base['g.2']='x';f.say('<b>4. HAVING</b> removes whole groups. TX has only 40.',{ms:2300,L:at(q,'HAVING'),m:{'g.2':'r'}});
+  [[0,3],[1,1],[3,2]].forEach(([i,k])=>f.put('g',i,[k],2));f.say('<b>5. Window functions</b> rank what is left. TX is never ranked.',{ms:2700,L:at(q,'RANK','ORDER BY SUM'),box:{t:'g',a:0,z:3,c:1},m:{'g.0.2':'g','g.1.2':'g','g.3.2':'g'}});
+  f.say('<b>6. SELECT</b> now picks and names the columns.',{ms:2200,L:at(q,'SELECT','SUM(spend) AS','RANK','ORDER BY SUM'),m:{'g.0':'g','g.1':'g','g.3':'g'}});
+  [['CA',80,3],['NY',100,1],['WA',90,2]].forEach((x,i)=>f.put('r',i,x));f.say('<b>7. ORDER BY</b> sorts by state. It can use the names made in SELECT.',{ms:2400,L:at(q,'ORDER BY state'),m:{'r.0':'g','r.1':'g','r.2':'g'},fly:[['g.0','g.1','g.3'],'r.1']});
+  f.put('r',2,['','','']);f.say('<b>8. LIMIT</b> cuts the list last. WA was ranked 2 and still falls off.',{ms:3000,L:at(q,'LIMIT')});
+  f.say('Done. Ranks were set before LIMIT, so they still count the missing row.',{ms:3000});return f;
+}
+
+// ---- Join fan-out
+const FO_O=[[1,50],[2,30]],FO_I=[[1,'latte'],[1,'cake'],[2,'tea']];
+function fanBad(){
+  const q=this.sql,f=F(['a','orders',['id','total'],FO_O],['b','items',['order_id','item'],FO_I],['j','after the join',['id','total','item'],blank(3,3)],['r','result',['revenue'],blank(1,1)]);
+  f.say('The true revenue is 50 + 30 = <b>80</b>.',{ms:2200,m:{'a.0.1':'g','a.1.1':'g'}});
+  FO_I.forEach((x,i)=>{const o=x[0]-1,again=i===1;f.put('j',i,[x[0],FO_O[o][1],x[1]]);f.say(again?'Order 1 has a second item, so its total of 50 is <b>copied again</b>.':`Match order ${x[0]} with ${x[1]}.`,{ms:again?2600:1500,L:at(q,'JOIN'),b:{b:i},m:{[`a.${o}`]:'g',[`b.${i}`]:'g',[`j.${i}`]:'g',...(again&&{'j.1.1':'r','j.0.1':'r'})},fly:[[`a.${o}`,`b.${i}`],`j.${i}`]})});
+  f.put('r',0,[130]);f.say('SUM adds every row it sees: 50 + 50 + 30 = <b>130</b>. Wrong by 50.',{ms:3600,L:at(q,'SUM'),m:{'j.0.1':'r','j.1.1':'r','j.2.1':'g','r.0':'r'}});return f;
+}
+function fanGood(){
+  const q=this.sql,f=F(['a','orders',['id','total'],FO_O],['b','items',['order_id','item'],FO_I],['j','per_order (CTE)',['order_id','n'],blank(2,2)],['r','result',['revenue','items'],blank(1,2)]);
+  const A=at(q,'per_order AS','order_id, COUNT','FROM items','GROUP BY'),J=at(q,'JOIN per_order');
+  [[1,1],[1,2],[2,1]].forEach(([o,n],i)=>{f.put('j',o-1,[o,n]);f.say(`Shrink items first: order ${o} has ${n} so far.`,{ms:1300,L:A,b:{b:i},m:{[`b.${i}`]:'y',[`j.${o-1}`]:'g'}})});
+  f.say('Now <b>both sides have one row per order</b>, so the join cannot copy anything.',{ms:2600,L:J,m:{'a.0':'g','a.1':'g','j.0':'g','j.1':'g'}});
+  f.put('r',0,[80,3]);f.say('50 + 30 = <b>80</b>, and the item count still works.',{ms:3400,L:at(q,'SELECT SUM','SUM(p.n)'),m:{'a.0.1':'g','a.1.1':'g','j.0.1':'g','j.1.1':'g','r.0':'g'}});return f;
+}
+
+// ---- Gaps and islands
+function sess(){
+  const X=[['Ana',0],['Ana',10],['Ana',50],['Ana',55],['Ben',5],['Ben',20]],q=this.sql,f=F(['a','clicks',['name','minute','gap','is_new','session'],X.map(x=>[...x,'','',''])],['r','result',['name','session','began','ended','clicks'],blank(3,5)]);
+  X.forEach((x,i)=>f.base[`a.${i}`]=x[0]==='Ana'?'p0':'p1');const nw=[];f.say('Clicks by two people, in time order. A pause of more than 30 minutes means a new visit.',{ms:2500,L:at(q,'PARTITION','ORDER BY minute')});
+  X.forEach((x,i)=>{const first=!i||X[i-1][0]!==x[0],g=first?null:x[1]-X[i-1][1],n=first||g>30?1:0;nw.push(n);f.put('a',i,[first?'NULL':g,n],2);
+    f.say(first?`First click by ${x[0]}. Nothing before it, so it <b>starts a session</b>.`:n?`${g} minutes since the last click. More than 30, so <b>start a new session</b>.`:`Only ${g} minutes since the last click. Same session.`,{ms:first||n?2000:1500,L:at(q,'LAG','<= 30','ELSE 1'),b:{a:i},box:first?null:{t:'a',a:i-1,z:i,c:1},m:{[`a.${i}.2`]:n?'r':'g',[`a.${i}.3`]:n?'y':'g'}})});
+  let run=0;const S=[];X.forEach((x,i)=>{if(!i||X[i-1][0]!==x[0])run=0;run+=nw[i];S.push(run);f.put('a',i,[run],4);f.say('A <b>running total</b> of the flags numbers the sessions.',{ms:1000,L:at(q,'SUM(is_new)','AS session'),b:{a:i},box:{t:'a',a:x[0]==='Ana'?0:4,z:i,c:3},m:{[`a.${i}.4`]:'g'}})});
+  [['Ana',1,0,10,2],['Ana',2,50,55,2],['Ben',1,5,20,2]].forEach((r,k)=>{f.put('r',k,r);const ks=X.map((x,i)=>i).filter(i=>X[i][0]===r[0]&&S[i]===r[1]);f.say(`Group by name and session: ${r[0]}, session ${r[1]}.`,{ms:1400,L:at(q,'MIN(','MAX(','COUNT(','GROUP BY'),m:{...Object.fromEntries(ks.map(i=>[`a.${i}`,'g'])),[`r.${k}`]:'g'},fly:[ks.map(i=>`a.${i}`),`r.${k}`]})});
+  f.say('Done. Six clicks became three visits.',{ms:3000});return f;
+}
+function isl(){
+  const X=[1,2,3,6,7],q=this.sql,f=F(['a','logins',['day','rn','grp'],X.map(x=>[x,'',''])],['r','result',['first_day','last_day','streak'],blank(2,3)]);
+  X.forEach((d,i)=>{f.put('a',i,[i+1,d-i-1],1);f.say(i===3?`Days 4 and 5 are missing. day jumps but rn does not, so the difference <b>changes to ${d-i-1}</b>.`:`day ${d} − row number ${i+1} = <b>${d-i-1}</b>.`,{ms:i===3?2900:1500,L:at(q,'ROW_NUMBER','ORDER BY day'),b:{a:i},m:{[`a.${i}.0`]:'y',[`a.${i}.1`]:'y',[`a.${i}.2`]:'g'}})});
+  [[0,[1,3,3],[0,1,2]],[2,[6,7,2],[3,4]]].forEach(([g,r,ks],k)=>{f.put('r',k,r);f.say(`Every row with grp ${g} belongs to one streak: ${r[2]} days.`,{ms:2100,L:at(q,'MIN(','MAX(','COUNT(','GROUP BY'),m:{...Object.fromEntries(ks.map(i=>[`a.${i}`,'g'])),[`r.${k}`]:'g'},fly:[ks.map(i=>`a.${i}`),`r.${k}`]})});
+  f.say('Done. Two islands of days, with a gap between them.',{ms:3000});return f;
+}
+
+// ---- MERGE. on(s,t) and left(t) return [action, caption, sql text to highlight, new row]
+function merge(q,{sc,S,sT='updates',tc,T,tT='customers',on,left,pre,end,room=1,f,s0='s'}){
+  f=f||F(['s',sT,sc,S],['t',tT,tc,[...T,...blank(room,tc.length)]]);const n=T.length;let k=n;const hit=new Set,del=new Set,cur=T.map(r=>[...r]);
+  if(pre)f.say(...pre);
+  S.forEach((s,p)=>{const j=T.findIndex(t=>t[0]===(s.key!==undefined?s.key:s[0])&&!(s.open&&t[3]!=='NULL')),t=j<0?null:T[j];if(t)hit.add(j);const[a,cap,hl,v]=on(s,t),mk=a==='insert'||a==='update'?'g':a==='delete'?'r':'y';let row=j;
+    if(a==='insert'){row=k++;cur[row]=v||s;f.put('t',row,cur[row])}if(a==='update'){cur[j]=v||s;f.put('t',j,cur[j])}if(a==='delete'){del.add(j);f.base[`t.${j}`]='x'}
+    f.say(cap,{ms:2200,b:{[s0]:p},L:at(q,...hl),m:{[`${s0}.${p}`]:mk,...(row>=0&&{[`t.${row}`]:mk})},fly:a==='insert'||a==='update'?[[`${s0}.${p}`],`t.${row}`]:null})});
+  if(left)T.forEach((t,j)=>{if(hit.has(j))return;const[a,cap,hl,v]=left(t);if(a==='delete'){del.add(j);f.base[`t.${j}`]='x'}if(a==='update'){cur[j]=v;f.put('t',j,v)}f.say(cap,{ms:2600,b:{t:j},L:at(q,...hl),m:{[`t.${j}`]:a==='keep'?'g':a==='delete'?'r':'y'}})});
+  if(end){const out=cur.filter((r,i)=>r&&!del.has(i));for(const x in f.base)if(x[0]==='t')delete f.base[x];for(let i=0;i<n+room;i++)f.put('t',i,out[i]||tc.map(()=>''));f.say(end,{ms:3400})}
+  f.cur=cur;return f;
+}
+const MH='MERGE INTO customers t\nUSING updates s\n  ON t.id = s.id\n',UPA='WHEN MATCHED THEN\n  UPDATE SET *\n',INA='WHEN NOT MATCHED THEN\n  INSERT *',
+ DT='target = DeltaTable.forName(\n  spark, "customers")\n\n(target.alias("t")\n  .merge(updates.alias("s"),\n    "t.id = s.id")\n';
+const mU=s=>['update',`id ${s[0]} exists in both. <b>Matched: update it.</b>`,['WHEN MATCHED','UPDATE SET']],mI=s=>['insert',`id ${s[0]} is not in the target. <b>Not matched: insert it.</b>`,['WHEN NOT MATCHED THEN','INSERT']];
+
+function dupes(){
+  const q=this.sql,S=[[2,'Paris',6],[2,'Bonn',8],[4,'Cairo',7]],c=['id','city','day'],T=[[1,'Rome',3],[2,'Oslo',4]],f=F(['s','updates',c,S],['d','s (deduplicated)',c,blank(2,3)],['t','customers',c,[...T,...blank(1,3)]]);
+  f.say('Two source rows both match id 2. Which one should win? MERGE will not guess: <b>the job fails</b>.',{ms:3200,m:{'s.0':'r','s.1':'r','t.1':'r'},L:at(q,'ON t.id')});
+  const W=at(q,'ROW_NUMBER','PARTITION BY','ORDER BY day','rn = 1');
+  f.base['s.0']='x';f.say('Number the rows for each id, newest first. Paris (day 6) is rn 2, so it is dropped.',{ms:2600,b:{s:0},m:{'s.0':'r'},L:W});
+  f.put('d',0,S[1]);f.say('Bonn (day 8) is the newest for id 2. Keep it.',{ms:1800,b:{s:1},m:{'s.1':'g','d.0':'g'},L:W,fly:[['s.1'],'d.0']});f.put('d',1,S[2]);f.say('id 4 has one row. Keep it.',{ms:1500,b:{s:2},m:{'s.2':'g','d.1':'g'},L:W,fly:[['s.2'],'d.1']});
+  return merge(q,{S:[S[1],S[2]],tc:c,T,f,s0:'d',on:(s,t)=>t?mU(s):mI(s),end:'Done. One source row per key makes the result predictable.'});
+}
+function scd(){
+  const q=this.sql,U=[[1,'Rome',5],[2,'Paris',5],[3,'Cairo',5]],T=[[1,'Rome',1,'NULL'],[2,'Oslo',1,'NULL']],c=['id','city','from_day','to_day'];
+  const f=F(['u','updates',['id','city','day'],U],['s','staged source',['merge_key','id','city','day'],blank(4,4)],['t','dim',c,[...T,...blank(2,4)]]);
+  U.forEach((u,i)=>{f.put('s',i,[u[0],...u]);f.say('Every update goes in once, with its id as the merge key.',{ms:1000,b:{u:i},m:{[`u.${i}`]:'g',[`s.${i}`]:'g'},L:at(q,'AS merge_key, * FROM'),fly:[[`u.${i}`],`s.${i}`]})});
+  f.put('s',3,['NULL',2,'Paris',5]);f.say('Ben moved, so his row goes in a <b>second time with a NULL key</b>. NULL never matches, so this copy is sure to be inserted.',{ms:3600,m:{'u.1':'y','t.1':'y','s.3':'g'},L:at(q,'NULL AS','FROM updates u','ON u.id','d.to_day IS NULL','WHERE u.city'),fly:[['u.1'],'s.3']});
+  f.say('id 1 matches, and the city has not changed. <b>Do nothing.</b>',{ms:2000,b:{s:0},m:{'s.0':'y','t.0':'y'},L:at(q,'WHEN MATCHED')});
+  f.put('t',1,[2,'Oslo',1,5]);f.say('id 2 matches and the city changed. <b>Close the old version</b> by setting to_day.',{ms:2700,b:{s:1},m:{'s.1':'g','t.1':'g'},L:at(q,'WHEN MATCHED','SET to_day'),fly:[['s.1.3'],'t.1.3']});
+  f.put('t',2,[3,'Cairo',5,'NULL']);f.say('id 3 is new. Insert it as the current version.',{ms:2000,b:{s:2},m:{'s.2':'g','t.2':'g'},L:at(q,'WHEN NOT MATCHED','INSERT (','VALUES'),fly:[['s.2'],'t.2']});
+  f.put('t',3,[2,'Paris',5,'NULL']);f.say('The NULL key matches nothing, so the <b>new version</b> of id 2 is inserted.',{ms:2700,b:{s:3},m:{'s.3':'g','t.3':'g'},L:at(q,'WHEN NOT MATCHED','INSERT (','VALUES'),fly:[['s.3'],'t.3']});
+  f.say('Done. Oslo is kept as history, and a NULL to_day marks what is true now.',{ms:3600,m:{'t.0.3':'g','t.2.3':'g','t.3.3':'g','t.1.3':'y'}});return f;
+}
+
+// ---- Rerun safety
+function rerun(){
+  const q=this.sql,B=[[1,50],[2,30]],f=F(['s','batch',['id','spend'],B],['a','appended',['id','spend'],blank(4,2)],['t','merged',['id','spend'],blank(4,2)]);
+  const A=at(q,'INSERT INTO'),M=at(q,'MERGE','USING','ON t.','WHEN','UPDATE SET','INSERT *');
+  f.say('The same two-row batch is loaded into two empty tables, in two different ways.',{ms:2300,m:{'s.0':'y','s.1':'y'}});
+  B.forEach((b,i)=>f.put('a',i,b));f.say('<b>Run 1.</b> INSERT adds both rows.',{ms:1700,L:A,m:{'s.0':'g','s.1':'g','a.0':'g','a.1':'g'},fly:[['s.0','s.1'],'a.0']});
+  B.forEach((b,i)=>f.put('t',i,b));f.say('<b>Run 1.</b> MERGE finds no matches, so it adds both rows too.',{ms:2100,L:M,m:{'s.0':'g','s.1':'g','t.0':'g','t.1':'g'},fly:[['s.0','s.1'],'t.0']});
+  f.say('The job then crashes on a later step. The scheduler <b>runs the whole thing again</b>.',{ms:2900});
+  B.forEach((b,i)=>f.put('a',i+2,b));f.say('<b>Run 2.</b> INSERT does not look first. Every row is now there <b>twice</b>.',{ms:2700,L:A,m:{'s.0':'g','s.1':'g','a.2':'r','a.3':'r'},fly:[['s.0','s.1'],'a.2']});
+  f.say('<b>Run 2.</b> MERGE matches both ids and writes the same values. <b>Nothing changes.</b>',{ms:2900,L:M,m:{'s.0':'g','s.1':'g','t.0':'g','t.1':'g'}});
+  f.say('Done. Once or ten times, the merged table looks the same. That is idempotent.',{ms:3500});return f;
+}
+function adding(){
+  const q=this.sql,f=F(['s','batch',['id','amount'],[[1,20],[2,5]]],['t','totals',['id','total'],[[1,100],[2,40]]]),L=at(q,'WHEN','SET total');
+  f.say('Totals so far, and a batch of new amounts to include.',{ms:2000,m:{'s.0.1':'y','s.1.1':'y'}});
+  f.put('t',0,[1,120]);f.put('t',1,[2,45]);f.say('<b>Run 1.</b> 100 + 20 = 120, and 40 + 5 = 45. Correct.',{ms:2500,L,m:{'s.0':'g','s.1':'g','t.0':'g','t.1':'g'}});
+  f.say('A timeout. The scheduler <b>retries the same batch</b>.',{ms:2000});
+  f.put('t',0,[1,140]);f.put('t',1,[2,50]);f.say('<b>Run 2.</b> It adds the same amounts again: 140 and 50. <b>Wrong, and nothing failed.</b>',{ms:3300,L,m:{'s.0':'r','s.1':'r','t.0':'r','t.1':'r'}});
+  f.say('Being a MERGE is not enough. The update must <b>set</b> a value and not <b>add</b> to one.',{ms:3600,m:{'t.0':'r','t.1':'r'},L:at(q,'SET total')});return f;
+}
+function part(){
+  const q=this.sql,S=[[2,'latte',5],[2,'tea',2]],c=['day','item','qty'],T=[[1,'latte',4],[1,'mocha',2],[2,'latte',3],[2,'mocha',1]],f=F(['s','batch',c,S],['t','sales',c,T]);
+  T.forEach((t,i)=>f.base[`t.${i}`]=t[0]===1?'p0':'p1');f.say('The corrected file for <b>day 2</b> arrives. Day 1 must not be touched.',{ms:2400});
+  f.base['t.2']=f.base['t.3']='x';f.say('Remove <b>all</b> of day 2, including mocha, which the new file no longer has.',{ms:2800,L:at(q,'REPLACE'),m:{'t.2':'r','t.3':'r'}});
+  f.base['t.2']=f.base['t.3']='p1';S.forEach((x,i)=>f.put('t',i+2,x));f.say('Write the new day 2. Both steps happen as <b>one transaction</b>, so readers never see it half done.',{ms:2900,L:at(q,'SELECT','INSERT'),m:{'s.0':'g','s.1':'g','t.2':'g','t.3':'g'},fly:[['s.0','s.1'],'t.2']});
+  f.say('Run it again: day 2 is removed and written again. <b>Same result.</b>',{ms:3300,m:{'t.2':'g','t.3':'g'},L:at(q,'REPLACE')});return f;
+}
+function recipe(){
+  const q=this.sql,X=[[1,1,'Rome',3],[2,2,'Bonn',6],[2,2,'Paris',8],[2,'NULL','Lima',7],[2,4,'Cairo',9]],c=['id','city','updated'],T=[[1,'Rome',3],[2,'Oslo',4]];
+  const f=F(['a','raw',['day',...c],X],['b','batch for day 2',c,blank(2,3)],['t','customers',c,[...T,...blank(1,3)]]);
+  f.base['a.0']='x';f.say('Take <b>only the day you were asked for</b>. The date is an argument, never "today".',{ms:2700,L:at(q,'def load_day','== day'),m:{'a.0':'r'}});
+  f.base['a.3']='x';f.say('Remove rows with <b>no key</b>. They could never match, so every rerun would insert them again.',{ms:3000,L:at(q,'isNotNull'),m:{'a.3':'r'}});
+  f.base['a.1']='x';f.say('Keep the <b>newest row for each id</b>. Bonn (6) loses to Paris (8).',{ms:2400,L:at(q,'partitionBy','orderBy','row_number','"rn") == 1'),m:{'a.1':'r','a.2':'g'}});
+  f.put('b',0,[2,'Paris',8]);f.put('b',1,[4,'Cairo',9]);f.say('<b>Stop if the batch is empty.</b> It usually means a broken source, not a quiet day.',{ms:2700,L:at(q,'isEmpty','raise'),m:{'b.0':'g','b.1':'g'},fly:[['a.2','a.4'],'b.0']});
+  f.put('t',1,[2,'Paris',8]);f.say('id 2 matches and is newer (8 &gt; 4). Update.',{ms:1900,b:{b:0},L:at(q,'whenMatched','s.updated'),m:{'b.0':'g','t.1':'g'},fly:[['b.0'],'t.1']});
+  f.put('t',2,[4,'Cairo',9]);f.say('id 4 is new. Insert.',{ms:1600,b:{b:1},L:at(q,'whenNotMatched'),m:{'b.1':'g','t.2':'g'},fly:[['b.1'],'t.2']});
+  f.say('<b>Run it again:</b> 8 &gt; 8 and 9 &gt; 9 are both false, so nothing is written.',{ms:3300,L:at(q,'s.updated'),m:{'b.0':'y','b.1':'y','t.1':'y','t.2':'y'}});
+  f.say('Done. Safe to retry, and safe to backfill any old day.',{ms:3000});return f;
+}
+
+// ---- How Spark joins
+const JR=[['Ana',5,'Rome'],['Ana',7,'Rome'],['Ben',3,'Oslo'],['Ben',9,'Oslo']];
+function shuf(){
+  const q=this.sql,c=['table','name','value'],A=[['orders','Ana',5],['orders','Ben',3],['customers','Ben','Oslo']],B=[['orders','Ana',7],['orders','Ben',9],['customers','Ana','Rome']];
+  const f=F(['a','machine 1 reads',c,A],['b','machine 2 reads',c,B],['p','machine 1 after shuffle',c,blank(3,3)],['q','machine 2 after shuffle',c,blank(3,3)],['r','result',['name','amount','city'],blank(4,3)]);
+  [A,B].forEach((X,i)=>X.forEach((x,j)=>f.base[`${'ab'[i]}.${j}`]=x[1]==='Ana'?'p0':'p1'));
+  f.say('Each machine starts with a random slice of both tables. Machine 1 has an Ana order, but Ana\'s city is on machine 2.',{ms:3200,m:{'a.0':'y','b.2':'y'},L:at(q,'JOIN')});
+  const n={p:0,q:0};[['a',A],['b',B]].forEach(([t,X])=>X.forEach((x,j)=>{const d=x[1]==='Ana'?'p':'q',k=n[d]++,far=(t==='a')!==(d==='p');f.put(d,k,x);f.base[`${d}.${k}`]=d==='p'?'p0':'p1';f.say(far?`${x[1]} belongs on machine ${d==='p'?1:2}. The row <b>travels over the network</b>.`:`${x[1]} belongs on machine ${d==='p'?1:2}, and is already there.`,{ms:1400,L:at(q,'ON '),m:{[`${t}.${j}`]:far?'r':'g',[`${d}.${k}`]:'g'},fly:[[`${t}.${j}`],`${d}.${k}`]})}));
+  JR.slice(0,2).forEach((r,i)=>f.put('r',i,r));JR.slice(2).forEach((r,i)=>f.put('r',i+2,r));
+  f.say('Now every matching row sits on the same machine, so each one sorts and joins <b>on its own</b>.',{ms:3200,L:at(q,'SELECT','JOIN'),m:{'r.0':'g','r.1':'g','r.2':'g','r.3':'g'},fly:[['p.0','q.0'],'r.0']});
+  f.say('Done. The join was easy. Moving <b>both tables</b> was the expensive part.',{ms:3300});return f;
+}
+function bcast(){
+  const q=this.sql,o=['name','amount'],c=['name','city'],K=[['Ana','Rome'],['Ben','Oslo']];
+  const f=F(['k','customers (small)',c,K],['a','machine 1: orders',o,[['Ana',5],['Ben',3]]],['p','machine 1: copy',c,blank(2,2)],['b','machine 2: orders',o,[['Ana',7],['Ben',9]]],['q','machine 2: copy',c,blank(2,2)],['r','result',['name','amount','city'],blank(4,3)]);
+  f.say('One table is tiny. Do not move the big one: <b>send the small one to everybody</b>.',{ms:2800,L:at(q,'BROADCAST'),m:{'k.0':'y','k.1':'y'}});
+  ['p','q'].forEach((t,i)=>{K.forEach((x,j)=>f.put(t,j,x));f.say(`Machine ${i+1} gets a <b>full copy</b> of customers.`,{ms:1700,L:at(q,'BROADCAST'),m:{'k.0':'g','k.1':'g',[`${t}.0`]:'g',[`${t}.1`]:'g'},fly:[['k.0','k.1'],`${t}.0`]})});
+  let n=0;[['a','p',1,[['Ana',5,'Rome'],['Ben',3,'Oslo']]],['b','q',2,[['Ana',7,'Rome'],['Ben',9,'Oslo']]]].forEach(([t,d,mm,R])=>R.forEach((r,j)=>{f.put('r',n,r);f.say(`Machine ${mm} looks up ${r[0]} in its own copy. No network needed.`,{ms:1400,L:at(q,'JOIN','ON '),m:{[`${t}.${j}`]:'g',[`${d}.${j}`]:'g',[`r.${n}`]:'g'},fly:[[`${t}.${j}`,`${d}.${j}`],`r.${n}`]});n++}));
+  f.say('Done. Same answer as the shuffle join, and <b>no order ever moved</b>.',{ms:3300});return f;
+}
+function skew(){
+  const q=this.sql,X=['Ana','Ana','Ana','Ana','Ana','Ben'].map((n,i)=>[n,i+1]),c=['name','order'];
+  const f=F(['a','orders',c,X],['p','task 1',c,blank(5,2)],['q','task 2',c,blank(5,2)],['u','task 1a',c,blank(3,2)],['w','task 1b',c,blank(3,2)]);
+  f.say('Counting rows per key shows the problem: <b>Ana has 5 orders, Ben has 1</b>.',{ms:2700,L:at(q,'SELECT','GROUP BY','ORDER BY'),m:{'a.0':'y','a.1':'y','a.2':'y','a.3':'y','a.4':'y','a.5':'g'}});
+  X.forEach((x,i)=>{const d=x[0]==='Ana'?'p':'q';f.put(d,d==='p'?i:0,x);f.say(`A shuffle sends every ${x[0]} row to the same task.`,{ms:900,m:{[`a.${i}`]:'g',[`${d}.${d==='p'?i:0}`]:'g'},fly:[[`a.${i}`],`${d}.${d==='p'?i:0}`]})});
+  f.say('Task 2 finished long ago. The whole job <b>waits for task 1</b>, so more machines would not help.',{ms:3300,m:{'p.0':'r','p.1':'r','p.2':'r','p.3':'r','p.4':'r','q.0':'g'}});
+  X.slice(0,5).forEach((x,i)=>f.put(i<3?'u':'w',i<3?i:i-3,x));f.say('The fix is to <b>split the heavy key</b>. Each half gets its own copy of Ana\'s customer row to join with.',{ms:3300,m:{'u.0':'g','u.1':'g','u.2':'g','w.0':'g','w.1':'g'},fly:[['p.0','p.3'],'u.0']});
+  f.say('Done. Two medium tasks finish sooner than one huge one.',{ms:3200});return f;
+}
+const JS='FROM orders o\nJOIN customers c\n  ON o.name = c.name;',DB='Databricks SQL';
+
+C.unshift({id:'query-order',t:'How a query runs',p:'SQL is not carried out in the order it is written. Knowing the real order explains many confusing errors, such as why WHERE cannot use a name you made in SELECT.',l:[
+{id:'clause-order',title:'One query, step by step',q:'What happens first?',sql:'SELECT state,\n  SUM(spend) AS total,\n  RANK() OVER (\n    ORDER BY SUM(spend) DESC) AS rk\nFROM orders\nWHERE spend > 15\nGROUP BY state\nHAVING SUM(spend) > 50\nORDER BY state\nLIMIT 2;',go:order,
+ sqls:[py('w = Window.orderBy(F.col("total").desc())\n\nout = (orders\n  .where(F.col("spend") > 15)\n  .groupBy("state")\n  .agg(F.sum("spend").alias("total"))\n  .where(F.col("total") > 50)\n  .withColumn("rk", F.rank().over(w))\n  .orderBy("state")\n  .limit(2))','PySpark is already written in running order, which is one reason it can feel easier to follow.')],
+ note:`<ul><li><b>WHERE cannot use a SELECT name</b>, because SELECT has not run yet. ORDER BY can.</li><li><b>WHERE cannot use SUM</b>, because groups do not exist yet. Use HAVING.</li><li><b>WHERE cannot use a window function</b>. Put the query in a CTE and filter outside it.</li><li><b>Filter in WHERE when you can</b>, not HAVING. Fewer rows reach the slow steps.</li></ul><p>This is the logical order. The database may do things differently inside, as long as the answer is the same.</p>`}]});
+
+const jn=C.find(c=>c.id==='joins'),ji=jn.l.findIndex(l=>l.id==='union-all');
+jn.l.splice(ji,0,
+{id:'join-fan-out',title:'Join fan-out: the double-counting trap',q:'Why is my revenue too high?',sql:'SELECT SUM(o.total) AS revenue\nFROM orders o\nJOIN items i\n  ON o.id = i.order_id;',go:fanBad,sqls:[py('out = (orders\n  .join(items,\n    F.col("id") == F.col("order_id"))\n  .agg(F.sum("total")\n        .alias("revenue")))')],note:`<p>When one row matches many, its values are repeated. The query runs without an error, and the number looks believable.</p><p><b>How to catch it:</b> compare the row count before and after each join. If it grew and you did not expect that, the key is not unique on one side.</p><p>Do not reach for <code>SUM(DISTINCT total)</code>. It hides the problem, then breaks when two orders happen to cost the same.</p>`},
+{id:'join-fan-out-fix',title:'Fixing fan-out: aggregate first',q:'How do I join without double counting?',sql:'WITH per_order AS (\n  SELECT order_id, COUNT(*) AS n\n  FROM items\n  GROUP BY order_id\n)\nSELECT SUM(o.total) AS revenue,\n  SUM(p.n) AS items\nFROM orders o\nJOIN per_order p\n  ON o.id = p.order_id;',go:fanGood,sqls:[py('per_order = (items.groupBy("order_id")\n  .agg(F.count("*").alias("n")))\n\nout = (orders\n  .join(per_order,\n    F.col("id") == F.col("order_id"))\n  .agg(F.sum("total").alias("revenue"),\n       F.sum("n").alias("items")))')],note:`<p>Bring the "many" side down to one row per key <b>before</b> joining. If you only need to know whether a match exists, use a semi join, which can never add rows.</p>`});
+
+C.splice(C.findIndex(c=>c.id==='windows')+1,0,
+{id:'gaps',t:'Gaps, islands and sessions',p:'An island is a run of rows that belong together. A gap is the break between them. The trick is always the same: find where a new group starts, then give each group a number.',l:[
+{id:'sessions',title:'Sessions: LAG, then a running total',q:'How do I group clicks into visits with a 30-minute limit?',sql:'WITH flagged AS (\n  SELECT *,\n    CASE WHEN minute - LAG(minute) OVER (\n        PARTITION BY name\n        ORDER BY minute) <= 30\n      THEN 0 ELSE 1 END AS is_new\n  FROM clicks\n),\nnumbered AS (\n  SELECT *,\n    SUM(is_new) OVER (\n      PARTITION BY name\n      ORDER BY minute) AS session\n  FROM flagged\n)\nSELECT name, session,\n  MIN(minute) AS began,\n  MAX(minute) AS ended,\n  COUNT(*) AS clicks\nFROM numbered\nGROUP BY name, session;',go:sess,
+ sqls:[py('w = (Window.partitionBy("name")\n  .orderBy("minute"))\n\ndef flag_new(df):\n  gap = (F.col("minute")\n    - F.lag("minute").over(w))\n  return df.withColumn("is_new",\n    F.when(gap <= 30, 0).otherwise(1))\n\ndef number(df):\n  return df.withColumn("session",\n    F.sum("is_new").over(w))\n\nout = (clicks\n  .transform(flag_new)\n  .transform(number)\n  .groupBy("name", "session")\n  .agg(\n    F.min("minute").alias("began"),\n    F.max("minute").alias("ended"),\n    F.count("*").alias("clicks")))')],
+ note:`<p>Two window functions work as a team. <code>LAG</code> marks each start with a 1, and the running total turns those marks into group numbers. A person's first click has a NULL gap, which falls to <code>ELSE 1</code> as it should.</p><p>Change the rule and the same pattern finds other things: a new trip when the city changes, or a new outage when the status flips.</p>`},
+{id:'streaks',title:'Streaks: value minus row number',q:'How long was each run of consecutive days?',sql:'WITH numbered AS (\n  SELECT day,\n    day - ROW_NUMBER() OVER (\n      ORDER BY day) AS grp\n  FROM logins\n)\nSELECT MIN(day) AS first_day,\n  MAX(day) AS last_day,\n  COUNT(*) AS streak\nFROM numbered\nGROUP BY grp;',go:isl,
+ sqls:[py('w = Window.orderBy("day")\n\nout = (logins\n  .withColumn("grp",\n    F.col("day")\n    - F.row_number().over(w))\n  .groupBy("grp")\n  .agg(F.min("day").alias("first_day"),\n       F.max("day").alias("last_day"),\n       F.count("*").alias("streak"))\n  .drop("grp"))')],
+ note:`<p>While days are consecutive, day and row number rise together, so the difference stays the same. A gap makes it jump. The number itself means nothing. It only has to be the same within a run.</p><p>Remove duplicate days first, or the pattern breaks. With real dates, use <code>DATE_SUB(day, rn)</code> in Spark. For several people, add <code>PARTITION BY name</code> and group by name as well.</p>`}]});
+
+const T3=[[1,'Ana','Rome'],[2,'Ben','Oslo'],[3,'Cleo','Lima']],c3n=['id','name','city'];
+C.splice(C.findIndex(c=>c.id==='claw'),0,
+{id:'merge',t:'MERGE',p:'MERGE compares a source with a target table and changes the target in one all-or-nothing step. There are three situations for a row: it is in both, only in the source, or only in the target. You decide what happens in each. These examples use Delta Lake syntax, as in Databricks. In PySpark, also import <code>DeltaTable</code> from <code>delta.tables</code>.',l:[
+{id:'merge-upsert',lang:DB,title:'Upsert: update or insert',q:'How do I apply changes without creating duplicates?',sql:MH+UPA+INA+';',go(){return merge(this.sql,{sc:c3n,tc:c3n,T:T3,S:[[2,'Ben','Paris'],[4,'Dev','Cairo']],on:(s,t)=>t?mU(s):mI(s),end:'Done. One updated, one added, and rows 1 and 3 were never touched.'})},
+ sqls:[py(DT+'  .whenMatchedUpdateAll()\n  .whenNotMatchedInsertAll()\n  .execute())')],note:`<p><code>SET *</code> and <code>INSERT *</code> match columns by name. List the columns instead when the source has extra ones, or when some target columns must be left alone.</p><p>The <code>ON</code> key should identify exactly one row and never be NULL. NULL does not equal NULL, so such rows would be inserted on every run.</p>`},
+{id:'merge-newer-only',lang:DB,title:'Only update when the source is newer',q:'What if old data arrives late?',sql:MH+'WHEN MATCHED AND s.day > t.day THEN\n  UPDATE SET *\n'+INA+';',go(){return merge(this.sql,{sc:['id','city','day'],tc:['id','city','day'],T:[[1,'Rome',5],[2,'Oslo',7],[3,'Lima',4]],S:[[1,'Rome',5],[2,'Bonn',6],[3,'Quito',8],[4,'Cairo',8]],
+  on:(s,t)=>!t?mI(s):s[2]>t[2]?['update',`id ${s[0]}: day ${s[2]} is newer than ${t[2]}. <b>Update.</b>`,['WHEN MATCHED','UPDATE']]:['skip',s[2]===t[2]?`id ${s[0]}: same day, same data. The condition is false, so <b>nothing is written</b>.`:`id ${s[0]}: day ${s[2]} is <b>older</b> than ${t[2]}. Late data must not overwrite newer data.`,['WHEN MATCHED']],end:'Done. Bonn arrived late and was ignored.'})},
+ sqls:[py(DT+'  .whenMatchedUpdateAll(\n    condition="s.day > t.day")\n  .whenNotMatchedInsertAll()\n  .execute())')],note:`<p>This one condition gives you two protections. Late or replayed files cannot undo newer changes, and rows that have not changed are not rewritten.</p><p>If you have no reliable timestamp, compare the columns instead: <code>WHEN MATCHED AND s.city IS DISTINCT FROM t.city</code>. That also treats NULLs properly.</p>`},
+{id:'merge-delete-flag',lang:DB,title:'Deletes sent as a flag (CDC)',q:'What if the source tells me what was deleted?',sql:MH+"WHEN MATCHED AND s.op = 'D' THEN\n  DELETE\nWHEN MATCHED THEN\n  UPDATE SET city = s.city\nWHEN NOT MATCHED AND s.op <> 'D' THEN\n  INSERT (id, city)\n  VALUES (s.id, s.city);",go(){return merge(this.sql,{sc:['id','city','op'],tc:['id','city'],T:[[1,'Rome'],[2,'Oslo'],[3,'Lima']],S:[[1,'NULL','D'],[2,'Paris','U'],[4,'Cairo','I'],[5,'NULL','D']],
+  on:(s,t)=>t?s[2]==='D'?['delete',`id ${s[0]} matches and op is D. <b>Delete it.</b>`,["s.op = 'D'",'  DELETE']]:['update',`id ${s[0]} matches and op is ${s[2]}. The first rule does not apply, so <b>update</b>.`,['WHEN MATCHED THEN','UPDATE SET'],[s[0],s[1]]]:s[2]==='D'?['skip',`id ${s[0]} was deleted before it ever reached us. <b>Do not insert it.</b>`,['<>']]:['insert',`id ${s[0]} is new. Insert it.`,['WHEN NOT MATCHED','INSERT','VALUES'],[s[0],s[1]]],end:'Done. The table matches the source system.'})},
+ sqls:[py(DT+'  .whenMatchedDelete(\n    condition="s.op = \'D\'")\n  .whenMatchedUpdate(\n    set={"city": "s.city"})\n  .whenNotMatchedInsert(\n    condition="s.op <> \'D\'",\n    values={"id": "s.id",\n            "city": "s.city"})\n  .execute())')],note:`<p>CDC (change data capture) feeds list every change with an operation code. Rules are tried <b>from top to bottom, and the first that fits wins</b>, so the delete must come before the plain update.</p><p>The last condition is easy to forget. Without it, a delete for an unknown id would <b>insert</b> a deleted customer.</p>`},
+{id:'merge-delete-missing',lang:DB,title:'Delete rows missing from the source',q:'How do I make the target an exact copy of a full snapshot?',sql:'MERGE INTO customers t\nUSING snapshot s\n  ON t.id = s.id\n'+UPA+INA+'\nWHEN NOT MATCHED BY SOURCE THEN\n  DELETE;',go(){return merge(this.sql,{sT:'snapshot',sc:c3n,tc:c3n,T:T3,S:[[1,'Ana','Rome'],[2,'Ben','Paris'],[4,'Dev','Cairo']],on:(s,t)=>t?mU(s):mI(s),left:t=>['delete',`Now look from the target's side. id ${t[0]} is <b>not in the snapshot</b>, so delete it.`,['BY SOURCE','  DELETE']],end:'Done. The target is now identical to the snapshot.'})},
+ sqls:[py(DT.replace('updates.','snapshot.')+'  .whenMatchedUpdateAll()\n  .whenNotMatchedInsertAll()\n  .whenNotMatchedBySourceDelete()\n  .execute())')],note:`<p><b>Only do this when the source is complete.</b> The rule means "anything I was not sent should be deleted". If the source is one day of changes, or a file that failed halfway, it will wipe out good data. An empty source deletes <b>everything</b>.</p><p>Before running it, check the row count and stop if it fell sharply, for example by more than 10% since the last run. If something slips through on Delta, <code>RESTORE TABLE … TO VERSION AS OF …</code> brings the old version back while its files still exist.</p>`},
+{id:'merge-delete-scoped',lang:DB,title:'Delete missing rows, but only in scope',q:'What if the file covers just one region or date?',sql:"MERGE INTO customers t\nUSING eu_file s\n  ON t.id = s.id\n"+UPA+INA+"\nWHEN NOT MATCHED BY SOURCE\n    AND t.region = 'EU' THEN\n  DELETE;",go(){return merge(this.sql,{sT:'eu_file',sc:['id','region','city'],tc:['id','region','city'],T:[[1,'EU','Rome'],[2,'EU','Oslo'],[3,'SA','Lima'],[5,'SA','Quito']],S:[[1,'EU','Rome'],[4,'EU','Paris']],on:(s,t)=>t?mU(s):mI(s),left:t=>t[1]==='EU'?['delete',`id ${t[0]} is an EU row and is missing from the EU file. <b>Delete it.</b>`,['BY SOURCE',"'EU'",'  DELETE']]:['keep',`id ${t[0]} is missing too, but it is in <b>${t[1]}</b>. This file says nothing about ${t[1]}, so <b>keep it</b>.`,["'EU'"]],end:'Done. EU is in sync, and SA is safe.'})},
+ sqls:[py(DT.replace('updates.','eu_file.')+'  .whenMatchedUpdateAll()\n  .whenNotMatchedInsertAll()\n  .whenNotMatchedBySourceDelete(\n    condition="t.region = \'EU\'")\n  .execute())')],note:`<p>The condition should describe <b>exactly what the source covers</b>: a region, a date range or a tenant. Leave it out here and every SA customer would be deleted.</p><p>It also helps speed, because rows outside the scope do not have to be rewritten.</p>`},
+{id:'merge-soft-delete',lang:DB,title:'Soft delete, and bringing rows back',q:'How do I remove rows but keep the evidence?',sql:'MERGE INTO customers t\nUSING snapshot s\n  ON t.id = s.id\nWHEN MATCHED AND NOT t.active THEN\n  UPDATE SET active = true\nWHEN NOT MATCHED THEN\n  INSERT (id, name, active)\n  VALUES (s.id, s.name, true)\nWHEN NOT MATCHED BY SOURCE\n    AND t.active THEN\n  UPDATE SET active = false;',go(){return merge(this.sql,{sT:'snapshot',sc:['id','name'],tc:['id','name','active'],T:[[1,'Ana',true],[2,'Ben',false],[3,'Cleo',true]],S:[[1,'Ana'],[2,'Ben'],[4,'Dev']],
+  on:(s,t)=>!t?['insert',`id ${s[0]} is new. Insert it as active.`,['WHEN NOT MATCHED THEN','INSERT','VALUES'],[...s,true]]:t[2]?['skip',`id ${s[0]} matches and is already active. Nothing to do.`,['NOT t.active']]:['update',`id ${s[0]} was marked as gone, but it is <b>back in the source</b>. Switch it on again.`,['NOT t.active','= true'],[...s,true]],left:t=>['update',`id ${t[0]} is missing from the source. <b>Mark it inactive</b> and keep the row.`,['BY SOURCE','AND t.active','= false'],[t[0],t[1],false]],end:'Done. No row was lost.'})},
+ sqls:[py(DT.replace('updates.','snapshot.')+'  .whenMatchedUpdate(\n    condition="NOT t.active",\n    set={"active": "true"})\n  .whenNotMatchedInsert(\n    values={"id": "s.id",\n            "name": "s.name",\n            "active": "true"})\n  .whenNotMatchedBySourceUpdate(\n    condition="t.active",\n    set={"active": "false"})\n  .execute())')],note:`<p>A soft delete is easy to undo, keeps old reports working and leaves an audit trail. The cost is that every reader must remember <code>WHERE active</code>, so many teams put a view on top.</p><p>Privacy requests are different. When someone must be erased, use a real delete. On Delta, old files also remain until <code>VACUUM</code> clears them.</p>`},
+{id:'merge-duplicates',lang:DB,title:'Duplicate keys in the source',q:'Why does my MERGE fail with "multiple source rows matched"?',sql:'MERGE INTO customers t\nUSING (\n  SELECT id, city, day\n  FROM (\n    SELECT *, ROW_NUMBER() OVER (\n        PARTITION BY id\n        ORDER BY day DESC) AS rn\n    FROM updates) x\n  WHERE rn = 1\n) s\n  ON t.id = s.id\n'+UPA+INA+';',go:dupes,
+ sqls:[py('w = (Window.partitionBy("id")\n  .orderBy(F.col("day").desc()))\n\nlatest = (updates\n  .withColumn("rn",\n    F.row_number().over(w))\n  .where(F.col("rn") == 1)\n  .drop("rn"))\n\n'+DT.replace('updates.','latest.')+'  .whenMatchedUpdateAll()\n  .whenNotMatchedInsertAll()\n  .execute())')],note:`<p>Make this a habit even when the source "should" be unique. Two unmatched rows with the same new key do <b>not</b> cause an error. They are both inserted, and the <b>next</b> run fails on them.</p><p>If two rows can share the same day, add a tiebreaker to the <code>ORDER BY</code>, or the winner may change from run to run.</p>`},
+{id:'merge-scd2',lang:DB,title:'Keep history: SCD type 2',q:'How do I remember where Ben used to live?',sql:'MERGE INTO dim t\nUSING (\n  SELECT id AS merge_key, * FROM updates\n  UNION ALL\n  SELECT NULL AS merge_key, u.*\n  FROM updates u JOIN dim d\n    ON u.id = d.id\n   AND d.to_day IS NULL\n  WHERE u.city <> d.city\n) s\n  ON t.id = s.merge_key\n AND t.to_day IS NULL\nWHEN MATCHED AND t.city <> s.city THEN\n  UPDATE SET to_day = s.day\nWHEN NOT MATCHED THEN\n  INSERT (id, city, from_day, to_day)\n  VALUES (s.id, s.city, s.day, NULL);',go:scd,
+ sqls:[py('dim = DeltaTable.forName(spark, "dim")\ncurrent = (dim.toDF()\n  .where(F.col("to_day").isNull()))\n\nchanged = (updates.alias("u")\n  .join(current.alias("d"), "id")\n  .where(F.col("u.city")\n         != F.col("d.city"))\n  .select("u.*"))\n\nstaged = (updates\n  .withColumn("merge_key", F.col("id"))\n  .unionByName(changed.withColumn(\n    "merge_key",\n    F.lit(None).cast("int"))))\n\n(dim.alias("t")\n  .merge(staged.alias("s"),\n    "t.id = s.merge_key "\n    "AND t.to_day IS NULL")\n  .whenMatchedUpdate(\n    condition="t.city <> s.city",\n    set={"to_day": "s.day"})\n  .whenNotMatchedInsert(values={\n    "id": "s.id", "city": "s.city",\n    "from_day": "s.day",\n    "to_day": "NULL"})\n  .execute())')],note:`<p>A changed row needs <b>two</b> actions: close the old version and add the new one. MERGE does one action per source row, so the changed row is sent in twice.</p><ul><li>For today's values, use <code>WHERE to_day IS NULL</code>.</li><li>For the value on day 3, use <code>WHERE from_day &lt;= 3 AND (to_day &gt; 3 OR to_day IS NULL)</code>.</li><li>Running the same batch again changes nothing, because the city already matches.</li></ul><p>If the tracked column can be NULL, compare with <code>IS DISTINCT FROM</code>, since <code>&lt;&gt;</code> misses changes to and from NULL.</p>`}]},
+{id:'idempotent',t:'Safe batch loads',p:'Jobs fail and get retried. A load is idempotent when running it twice leaves the same result as running it once. It is the most useful property a batch job can have, because then the fix for almost any failure is simply to run it again.',l:[
+{id:'rerun-append',lang:DB,title:'What a retry does: INSERT vs MERGE',q:'What happens when the job runs twice?',sql:'-- Append\nINSERT INTO appended\nSELECT * FROM batch;\n\n-- Merge\nMERGE INTO merged t\nUSING batch s\n  ON t.id = s.id\n'+UPA+INA+';',go:rerun,sqls:[py('# Append\n(batch.write.format("delta")\n  .mode("append")\n  .saveAsTable("appended"))\n\n# Merge\n(DeltaTable.forName(spark, "merged")\n  .alias("t")\n  .merge(batch.alias("s"),\n    "t.id = s.id")\n  .whenMatchedUpdateAll()\n  .whenNotMatchedInsertAll()\n  .execute())')],note:`<p>MERGE is safe here because the <b>key</b> decides whether a row is new. For a table of events that never change, leave out the update and keep only <code>WHEN NOT MATCHED THEN INSERT *</code>.</p><p>If you must append on Delta, set the writer options <code>txnAppId</code> and <code>txnVersion</code>. Delta then skips a batch it has already written.</p>`},
+{id:'rerun-adding',lang:DB,title:'The hidden trap: adding instead of setting',q:'Can a MERGE still double count?',sql:'MERGE INTO totals t\nUSING batch s\n  ON t.id = s.id\nWHEN MATCHED THEN\n  UPDATE SET total = t.total + s.amount;',go:adding,
+ sqls:[['The safe version: recalculate, then set','MERGE INTO totals t\nUSING (\n  SELECT id, SUM(amount) AS total\n  FROM payments\n  GROUP BY id\n) s\n  ON t.id = s.id\nWHEN MATCHED THEN\n  UPDATE SET total = s.total\nWHEN NOT MATCHED THEN\n  INSERT (id, total)\n  VALUES (s.id, s.total);','<p>Keep the individual payments in their own table, loaded with a keyed MERGE, and work the totals out from there.</p>'],py('fresh = (payments.groupBy("id")\n  .agg(F.sum("amount").alias("total")))\n\n(DeltaTable.forName(spark, "totals")\n  .alias("t")\n  .merge(fresh.alias("s"),\n    "t.id = s.id")\n  .whenMatchedUpdate(\n    set={"total": "s.total"})\n  .whenNotMatchedInsertAll()\n  .execute())')],note:`<p>Look out for any update that reads its own old value: <code>count + 1</code>, <code>balance - x</code>, or adding to a list. Each gives a different answer on every run. <code>CURRENT_TIMESTAMP()</code>, random ids and "today's date" cause a milder version of the same problem.</p>`},
+{id:'replace-partition',lang:DB,title:'Replace a whole day',q:'What if the corrected file has fewer rows?',sql:'INSERT INTO sales\nREPLACE WHERE day = 2\nSELECT day, item, qty\nFROM batch;',go:part,
+ sqls:[py('(batch.write.format("delta")\n  .mode("overwrite")\n  .option("replaceWhere", "day = 2")\n  .saveAsTable("sales"))'),['The same idea in any database','BEGIN;\nDELETE FROM sales WHERE day = 2;\nINSERT INTO sales\nSELECT day, item, qty FROM batch;\nCOMMIT;','']],note:`<p>This is often simpler and faster than MERGE for daily files. It needs no unique key, and it removes rows that have disappeared.</p><p>Two warnings. Never use plain <code>mode("overwrite")</code> without <code>replaceWhere</code> here, because it replaces the <b>whole table</b>. And the batch must hold the <b>complete</b> day, not just the changes.</p>`},
+{id:'batch-recipe',py:1,title:'Putting it together: a rerunnable load',q:'What does a well-behaved daily job look like?',sql:'def load_day(day):\n  w = (Window.partitionBy("id")\n    .orderBy(F.col("updated").desc()))\n\n  batch = (spark.table("raw")\n    .where(F.col("day") == day)\n    .where(F.col("id").isNotNull())\n    .withColumn("rn",\n      F.row_number().over(w))\n    .where(F.col("rn") == 1)\n    .drop("rn", "day"))\n\n  if batch.isEmpty():\n    raise ValueError(f"No rows: {day}")\n\n  (DeltaTable.forName(spark, "customers")\n    .alias("t")\n    .merge(batch.alias("s"),\n      "t.id = s.id")\n    .whenMatchedUpdateAll(\n      condition="s.updated > t.updated")\n    .whenNotMatchedInsertAll()\n    .execute())\n\nload_day(2)',go:recipe,note:`<h4>Checklist for batch loads</h4><ul><li><b>Pass the date in.</b> A job that calls "today" cannot be rerun tomorrow for yesterday.</li><li><b>Keep the raw data unchanged</b>, so you can always rebuild from it.</li><li><b>Clean the source first:</b> no NULL keys, and one row per key.</li><li><b>Choose the write to suit the data.</b> Changes with a key: MERGE. A complete day: replace that day. A complete snapshot: MERGE with a delete rule.</li><li><b>Set values, do not add to them.</b></li><li><b>Reject late data</b> with a "newer than" condition.</li><li><b>Check before you delete.</b> Stop on an empty source or a sudden drop in rows, and limit deletes to what the source covers.</li><li><b>Save your progress marker last.</b> Move the "loaded up to" date only after the write succeeds, so a crash repeats work and never skips it.</li><li><b>Narrow the ON clause</b> on big tables. Adding a partition or date condition lets Delta skip files, but only if a key can never move between partitions.</li><li><b>Test it by running it twice</b> and comparing the tables.</li></ul>`}]});
+
+C.push({id:'spark-joins',t:'How Spark joins',p:'Spark spreads a table over many machines. Two rows can only be joined if they are on the same machine, so the real question in every join is what has to move.',l:[
+{id:'shuffle-join',lang:'Spark SQL',title:'Shuffle join (sort-merge)',q:'What happens when both tables are big?',sql:'SELECT o.name, o.amount, c.city\n'+JS,go:shuf,sqls:[py('out = (orders\n  .join(customers, "name")\n  .select("name", "amount", "city"))')],note:`<p>Every row is sent to the machine that owns its key. In <code>EXPLAIN</code> this shows up as <code>Exchange</code> on both sides, followed by <code>SortMergeJoin</code>.</p><p><b>To move less:</b> filter rows and drop unused columns before the join. Grouping and window functions with <code>PARTITION BY</code> need a shuffle too, and Spark can reuse one if the keys agree.</p>`},
+{id:'broadcast-join',lang:'Spark SQL',title:'Broadcast join',q:'What if one table is small?',sql:'SELECT /*+ BROADCAST(c) */\n  o.name, o.amount, c.city\n'+JS,go:bcast,sqls:[py('out = (orders\n  .join(F.broadcast(customers), "name")\n  .select("name", "amount", "city"))')],note:`<p>Spark does this by itself when it believes a table is under 10 MB, set by <code>spark.sql.autoBroadcastJoinThreshold</code>. The hint is for when you know better than its estimate. Look for <code>BroadcastHashJoin</code> in <code>EXPLAIN</code>.</p><p><b>Do not broadcast something large.</b> The copy has to fit in memory on the driver and on every machine. In a left join, only the <b>right</b> table can be broadcast, because each machine must know for certain that a row has no match.</p>`},
+{id:'skewed-join',lang:'Spark SQL',title:'Skew: one key with too many rows',q:'Why is my job stuck on the last task?',sql:'SELECT name, COUNT(*) AS n\nFROM orders\nGROUP BY name\nORDER BY n DESC;',go:skew,sqls:[['Let Spark split it for you','SET spark.sql.adaptive.enabled = true;\nSET spark.sql.adaptive.skewJoin.enabled\n  = true;','<p>Both are on by default in recent versions. Spark only steps in when a piece is far larger than the rest.</p>'],['Split it yourself in PySpark (salting)','N = 4\nsalted = orders.withColumn("salt",\n  F.pmod(F.hash("amount"), F.lit(N)))\n\ncopies = customers.withColumn("salt",\n  F.explode(F.sequence(\n    F.lit(0), F.lit(N - 1))))\n\nout = (salted\n  .join(copies, ["name", "salt"])\n  .drop("salt"))','<p>Each order gets a number from 0 to 3, and each customer is copied once per number. The heavy key now spreads over four tasks, and every order still finds exactly one match.</p>',1]],note:`<p>In the Spark UI, skew looks like a stage where most tasks take seconds and one takes many minutes.</p><p><b>Try these in order:</b> filter out junk keys such as NULL or "unknown", which are often the culprits. Broadcast the other table if it is small. Let adaptive execution handle it. Salt by hand only if all of that fails.</p>`}]});
+
+</script>
+<script>
+// Finding and removing duplicates. ids 1,4,6 are copies of each other; so are 2,5. id 7 shares a name only.
+const DX=[[1,'Ana','Rome'],[2,'Ben','Oslo'],[3,'Cleo','Lima'],[4,'Ana','Rome'],[5,'Ben','Oslo'],[6,'Ana','Rome'],[7,'Ben','Paris']],DC=['id','name','city'];
+const DG=[[0,3,5],[1,4],[2],[6]],nm=g=>`${DX[g[0]][1]}, ${DX[g[0]][2]}`,mk=(t,ks,c)=>Object.fromEntries(ks.map(k=>[`${t}.${k}`,c]));
+const tint=f=>DG.slice(0,2).forEach((g,i)=>g.forEach(k=>f.base[`a.${k}`]='p'+i));
+const intro=(f,cap)=>f.say(cap||'Some contacts were saved more than once. The copies are <b>scattered</b>, and each has its own id.',{ms:2500,m:{}});
+function count(f,q,ks){DG.forEach(g=>{g.forEach(k=>f.put('a',k,[g.length],3));f.say(g.length>1?`${nm(g)}: <b>${g.length} rows</b> share this name and city. Write ${g.length} on each of them.`:g[0]===6?'Ben, Paris: same name as another row, but a <b>different city</b>. Only 1.':`${nm(g)}: only 1.`,{ms:g.length>1?2100:1500,L:at(q,...ks),m:{...mk('a',g,g.length>1?'g':'y')}})})}
+function together(){
+  const q=this.sql,f=F(['a','contacts',[...DC,'copies'],DX.map(r=>[...r,''])],['r','result',[...DC,'copies'],blank(5,4)]);intro(f);
+  count(f,q,['COUNT(*)','PARTITION BY']);
+  [2,6].forEach(k=>f.base[`a.${k}`]='x');f.say('Drop every row where copies is 1. <b>No row that has a twin is lost.</b>',{ms:2300,L:at(q,'WHERE'),m:mk('a',[2,6],'r')});
+  tint(f);let n=0;DG.slice(0,2).forEach((g,i)=>g.forEach((k,j)=>{f.put('r',n,[...DX[k],g.length]);f.base[`r.${n}`]='p'+i;f.say(j?`id ${DX[k][0]} lands <b>directly under its twin</b>.`:`Sort by name and city. ${nm(g)} starts with id ${DX[k][0]}.`,{ms:1500,L:at(q,'ORDER BY'),m:{[`a.${k}`]:'g',[`r.${n}`]:'g'},fly:[[`a.${k}`],`r.${n}`]});n++}));
+  f.say('Done. Every copy is shown, grouped together, ready to compare.',{ms:3400});return f;
+}
+function once(){
+  const q=this.sql,f=F(['a','contacts',DC,DX],['g','groups',['name','city','copies'],blank(4,3)],['r','result',['name','city','copies'],blank(2,3)]);intro(f);
+  DG.forEach((g,i)=>{f.put('g',i,[DX[g[0]][1],DX[g[0]][2],g.length]);f.say(`${nm(g)}: ${g.length} row${g.length>1?'s become':' becomes'} <b>one group</b>.`,{ms:1600,L:at(q,'SELECT','COUNT','GROUP BY'),m:{...mk('a',g,'g'),[`g.${i}`]:'g'},fly:[g.map(k=>`a.${k}`),`g.${i}`]})});
+  let n=0;DG.forEach((g,i)=>{const ok=g.length>1;if(ok)f.put('r',n,[DX[g[0]][1],DX[g[0]][2],g.length]);else f.base[`g.${i}`]='x';f.say(`${g.length} &gt; 1? <b>${ok?'Yes, this is duplicated.':'No, it is unique.'}</b>`,{ms:1300,L:at(q,'HAVING'),m:{[`g.${i}`]:ok?'g':'r',...(ok&&{[`r.${n}`]:'g'})},fly:ok?[[`g.${i}`],`r.${n}`]:null});if(ok)n++});
+  f.say('Done. Each duplicated contact is listed <b>once</b>. Notice that id is gone.',{ms:3400});return f;
+}
+function rnCount(f,q){DG.forEach(g=>g.forEach((k,j)=>{f.put('a',k,[j+1,g.length],3);f.say(g.length>1?`${nm(g)}, copy <b>${j+1} of ${g.length}</b>.`:`${nm(g)}: 1 of 1.`,{ms:1100,L:at(q,'ROW_NUMBER','COUNT(*)','PARTITION BY','ORDER BY id'),b:{a:k},m:{[`a.${k}.3`]:'g',[`a.${k}.4`]:'g'}})}))}
+function onceRow(){
+  const q=this.sql,f=F(['a','contacts',[...DC,'rn','copies'],DX.map(r=>[...r,'',''])],['r','result',[...DC,'copies'],blank(2,4)]);intro(f);tint(f);rnCount(f,q);let n=0;
+  DX.forEach((x,k)=>{const g=DG.find(g=>g.includes(k)),j=g.indexOf(k),ok=!j&&g.length>1;if(ok)f.put('r',n,[...x,g.length]);else f.base[`a.${k}`]='x';f.say(ok?`rn is 1 and copies is ${g.length}. <b>Keep it</b> as the one row for ${nm(g)}.`:j?`rn is ${j+1}. This contact is already represented. Drop.`:'copies is 1, so it is not a duplicate. Drop.',{ms:ok?1800:1200,L:at(q,'WHERE','AND copies'),b:{a:k},m:{[`a.${k}`]:ok?'g':'r',...(ok&&{[`r.${n}`]:'g'})},fly:ok?[[`a.${k}`],`r.${n}`]:null});if(ok)n++});
+  f.say('Done. One <b>complete</b> row for each duplicated contact, id included.',{ms:3400});return f;
+}
+function idList(){
+  const q=this.sql,f=F(['a','contacts',DC,DX],['r','result',['name','city','copies','ids'],blank(2,4)]);intro(f);tint(f);
+  DG.slice(0,2).forEach((g,i)=>g.forEach((k,j)=>{f.put('r',i,[DX[k][1],DX[k][2],j+1,sh(g.slice(0,j+1).map(z=>DX[z][0]))]);f.say(`Add id ${DX[k][0]} to the list for ${nm(g)}.`,{ms:1400,L:at(q,'COUNT(*) AS','COLLECT_LIST','SORT_ARRAY','GROUP BY'),b:{a:k},m:{[`a.${k}`]:'g',[`r.${i}.3.${j}`]:'g'},fly:[[`a.${k}.0`],`r.${i}.3`]})}));
+  [2,6].forEach(k=>f.base[`a.${k}`]='x');f.say('Cleo and Ben, Paris have only one id each, so HAVING leaves them out.',{ms:2300,L:at(q,'HAVING'),m:mk('a',[2,6],'r')});
+  f.say('Done. One line per duplicate, and you still know <b>exactly which rows</b> to open.',{ms:3400});return f;
+}
+function extras(){
+  const q=this.sql,f=F(['a','contacts',[...DC,'rn'],DX.map(r=>[...r,''])],['r','result',[...DC,'rn'],blank(3,4)]);intro(f);tint(f);
+  DG.forEach(g=>g.forEach((k,j)=>{f.put('a',k,[j+1],3);f.say(j?`Another ${nm(g)}. This is copy <b>${j+1}</b>.`:`First ${nm(g)}, with the lowest id. Number <b>1</b>.`,{ms:1100,L:at(q,'ROW_NUMBER','PARTITION BY','ORDER BY id'),b:{a:k},m:{[`a.${k}.3`]:'g'}})}));let n=0;
+  DG.forEach(g=>g.forEach((k,j)=>{if(!j){f.base[`a.${k}`]='x';return}f.put('r',n,[...DX[k],j+1]);f.say(`rn ${j+1} is greater than 1, so id ${DX[k][0]} is an <b>extra copy</b>.`,{ms:1400,L:at(q,'WHERE'),b:{a:k},m:{[`a.${k}`]:'g',[`r.${n}`]:'g'},fly:[[`a.${k}`],`r.${n}`]});n++}));
+  f.say('Done. Remove these three rows, and every contact would appear once.',{ms:3400});return f;
+}
+function remove(){
+  const q=this.sql,f=F(['k','ids to keep',['id'],blank(4,1)],['w','contacts',DC,DX]);intro(f);DG.slice(0,2).forEach((g,i)=>g.forEach(k=>f.base[`w.${k}`]='p'+i));
+  DG.forEach((g,i)=>{f.put('k',i,[DX[g[0]][0]]);f.say(`${nm(g)}: the lowest id is <b>${DX[g[0]][0]}</b>. Keep that one.`,{ms:1500,L:at(q,'MIN(id)','  FROM contacts','GROUP BY'),m:{...mk('w',g,'y'),[`w.${g[0]}`]:'g',[`k.${i}`]:'g'},fly:[[`w.${g[0]}.0`],`k.${i}`]})});
+  [3,4,5].forEach(k=>{f.base[`w.${k}`]='x';f.say(`id ${k+1} is not in the list. <b>Delete.</b>`,{ms:1300,L:at(q,'DELETE','NOT IN'),b:{w:k},m:{[`w.${k}`]:'r'}})});
+  for(const b in f.base)delete f.base[b];const o=DG.map(g=>DX[g[0]]).sort((a,b)=>a[0]-b[0]);DX.forEach((_,i)=>f.put('w',i,o[i]||['','','']));f.say('Done. One of each is left, and both Bens are still here because their cities differ.',{ms:3400});return f;
+}
+function pairs(){
+  const q=this.sql,f=F(['a','contacts a',DC,DX],['b','contacts b',DC,DX],['r','result',['id_a','id_b','name','city'],blank(4,4)]);intro(f,'Read the table twice, and look for a <b>different row with the same values</b>.');let n=0;
+  f.say('Without <code>a.id < b.id</code>, every row would match itself, and each pair would appear twice.',{ms:2900,L:at(q,'a.id <'),m:{'a.0':'r','b.0':'r'}});
+  DG.slice(0,2).forEach(g=>g.forEach((x,i)=>g.slice(i+1).forEach(y=>{f.put('r',n,[DX[x][0],DX[y][0],DX[x][1],DX[x][2]]);f.say(`${DX[x][0]} &lt; ${DX[y][0]}, same name, same city. <b>That is a pair.</b>`,{ms:1700,L:at(q,'ON a.','AND a.'),m:{[`a.${x}`]:'g',[`b.${y}`]:'g',[`r.${n}`]:'g'},fly:[[`a.${x}`,`b.${y}`],`r.${n}`]});n++})));
+  f.say('Done. Three copies of Ana make three pairs, so this list grows quickly.',{ms:3400});return f;
+}
+function near(){
+  const X=[[1,'Ana'],[2,'ANA '],[3,'Ben'],[4,' ana']],q=this.sql,f=F(['a','signups',['id','name','clean'],X.map(x=>[x[0],x[1].replace(/ /g,'␣'),''])],['r','result',['clean','copies'],blank(1,2)]);
+  f.say('To a computer, these are <b>four different names</b>. (␣ marks a space.)',{ms:2600,m:{'a.0.1':'y','a.1.1':'y','a.3.1':'y'}});
+  X.forEach((x,i)=>{const c=x[1].trim().toLowerCase();f.put('a',i,[c],2);f.say(`Trim the spaces and make it lower case: <b>${c}</b>.`,{ms:1300,L:at(q,'LOWER'),b:{a:i},m:{[`a.${i}.1`]:'y',[`a.${i}.2`]:'g'}})});
+  f.put('r',0,['ana',3]);f.base['a.2']='x';f.say('Group by the <b>clean</b> version. Now three rows agree.',{ms:2500,L:at(q,'GROUP BY','COUNT','HAVING'),m:{'a.0.2':'g','a.1.2':'g','a.3.2':'g','r.0':'g'},fly:[['a.0.2','a.1.2','a.3.2'],'r.0']});
+  f.say('Done. The original names were not changed, only compared more kindly.',{ms:3200});return f;
+}
+function verify(){
+  const q=this.sql,X=[[1,'ana@x.co'],[2,'ben@x.co'],[3,'ana@x.co'],[4,'cleo@x.co'],[5,'ana@x.co']],f=F(['a','users',['id','email'],X],['r','result',['n','uniq','extra'],blank(1,3)]),seen=new Set;let n=0;
+  f.say('Before looking for duplicates, ask a quicker question: <b>are there any?</b>',{ms:2300});
+  X.forEach((x,i)=>{const d=seen.has(x[1]);seen.add(x[1]);n++;f.put('r',0,[n,seen.size]);f.say(d?`${x[1]} was <b>counted already</b>. The row count goes up, but the unique count does not.`:`A new email. Both counts go up.`,{ms:d?2000:1200,L:at(q,'COUNT(*) AS n','COUNT(DISTINCT email) AS uniq'),b:{a:i},m:{[`a.${i}`]:d?'r':'g','r.0.0':'g','r.0.1':d?'r':'g'}})});
+  f.put('r',0,[5,3,2]);f.say('5 − 3 = <b>2 extra rows</b>. If this is 0, the column is unique.',{ms:3400,L:at(q,'AS extra','- COUNT'),m:{'r.0':'g'}});return f;
+}
+const DW='w = Window.partitionBy("name", "city")',DN='numbered = (contacts\n  .withColumn("rn",\n    F.row_number().over(\n      w.orderBy("id"))))';
+C.splice(C.findIndex(c=>c.id==='gaps')+1,0,{id:'duplicates',t:'Finding duplicates',p:'First decide what makes two rows "the same". An id is usually different on every copy, so leave it out and compare the columns that matter. Here that is name and city. Then choose the view you need: every copy together, each duplicate once, or only the extras.',l:[
+{id:'dup-together',title:'Every copy, stacked together',q:'Can I see the duplicate rows on top of one another?',sql:'WITH counted AS (\n  SELECT *,\n    COUNT(*) OVER (\n      PARTITION BY name, city) AS copies\n  FROM contacts\n)\nSELECT *\nFROM counted\nWHERE copies > 1\nORDER BY name, city, id;',go:together,
+ sqls:[py(DW+'\n\nout = (contacts\n  .withColumn("copies",\n    F.count("*").over(w))\n  .where(F.col("copies") > 1)\n  .orderBy("name", "city", "id"))'),['Shorter, where QUALIFY is supported','SELECT *,\n  COUNT(*) OVER (\n    PARTITION BY name, city) AS copies\nFROM contacts\nQUALIFY copies > 1\nORDER BY name, city, id;','<p>Works in Databricks, Snowflake, BigQuery and DuckDB, among others.</p>']],
+ note:`<p><b>Start here when you are investigating.</b> You see complete rows, so you can compare the columns that differ and work out why the copies exist.</p><p>The window function does the counting without collapsing anything, and <code>ORDER BY</code> does the stacking. Without that last line you would get the right rows in a jumble.</p>`},
+{id:'dup-once',title:'Each duplicate listed once',q:'Which contacts are duplicated, and how many times?',sql:'SELECT name, city,\n  COUNT(*) AS copies\nFROM contacts\nGROUP BY name, city\nHAVING COUNT(*) > 1;',go:once,
+ sqls:[py('out = (contacts\n  .groupBy("name", "city")\n  .agg(F.count("*").alias("copies"))\n  .where(F.col("copies") > 1))')],note:`<p>The classic answer, and the shortest. Add <code>ORDER BY copies DESC</code> to put the worst cases first.</p><p>You cannot add <code>id</code> to the <code>SELECT</code>, because three different ids do not fit in one row. The next two examples show ways around that.</p>`},
+{id:'dup-once-row',title:'One complete row per duplicate',q:'Can I list each duplicate once, but with all its columns?',sql:'WITH numbered AS (\n  SELECT *,\n    ROW_NUMBER() OVER (\n      PARTITION BY name, city\n      ORDER BY id) AS rn,\n    COUNT(*) OVER (\n      PARTITION BY name, city) AS copies\n  FROM contacts\n)\nSELECT id, name, city, copies\nFROM numbered\nWHERE rn = 1\n  AND copies > 1;',go:onceRow,
+ sqls:[py(DW+'\n\nout = (contacts\n  .withColumns({\n    "rn": F.row_number().over(\n      w.orderBy("id")),\n    "copies": F.count("*").over(w),\n  })\n  .where((F.col("rn") == 1)\n         & (F.col("copies") > 1))\n  .drop("rn"))')],note:`<p><code>rn = 1</code> means "show it once", and <code>copies > 1</code> means "only if it has a twin". Remove the second condition and you get a clean, de-duplicated list of <b>all</b> contacts instead.</p><p><code>ORDER BY id</code> picks the oldest copy to show. Use <code>ORDER BY updated DESC</code> to show the newest.</p>`},
+{id:'dup-id-list',lang:'Spark SQL',title:'Each duplicate once, with all its ids',q:'Which exact rows are the copies?',sql:'SELECT name, city,\n  COUNT(*) AS copies,\n  SORT_ARRAY(COLLECT_LIST(id)) AS ids\nFROM contacts\nGROUP BY name, city\nHAVING COUNT(*) > 1;',go:idList,
+ sqls:[py('out = (contacts\n  .groupBy("name", "city")\n  .agg(F.count("*").alias("copies"),\n       F.sort_array(\n         F.collect_list("id"))\n        .alias("ids"))\n  .where(F.col("copies") > 1))')],note:`<p>A compact list to send to someone who has to fix the data. In SQL Server, PostgreSQL and Snowflake, <code>STRING_AGG</code> or <code>LISTAGG</code> gives you the ids as text.</p>`},
+{id:'dup-extras',title:'Only the extra copies',q:'Which rows would I remove?',sql:'WITH numbered AS (\n  SELECT *,\n    ROW_NUMBER() OVER (\n      PARTITION BY name, city\n      ORDER BY id) AS rn\n  FROM contacts\n)\nSELECT *\nFROM numbered\nWHERE rn > 1;',go:extras,
+ sqls:[py(DW+'\n\nout = (contacts\n  .withColumn("rn",\n    F.row_number().over(\n      w.orderBy("id")))\n  .where(F.col("rn") > 1))')],note:`<p>This leaves out the copy you plan to keep, so it is a <b>preview of a delete</b>, not a full picture of the duplicates.</p><p>Always order by something unique, such as id. If you order by name, the copy that gets number 1 is arbitrary, and the row you delete may not be the one you saw in the preview.</p>`},
+{id:'dup-remove',lang:'SQL',title:'Remove duplicates, keep one',q:'How do I clean the table?',sql:'DELETE FROM contacts\nWHERE id NOT IN (\n  SELECT MIN(id)\n  FROM contacts\n  GROUP BY name, city\n);',go:remove,
+ sqls:[py(DW+'\n\nout = (contacts\n  .withColumn("rn",\n    F.row_number().over(\n      w.orderBy("id")))\n  .where(F.col("rn") == 1)\n  .drop("rn"))','<code>contacts.dropDuplicates(["name", "city"])</code> is shorter, but you do not control which copy survives. When the copies differ in any other column, use the version above.')],note:`<ul><li><b>Look first.</b> Run it as a <code>SELECT</code>, and check that the number of rows is what you expect.</li><li><b>Make it reversible.</b> Use a transaction, or copy the rows to another table first.</li><li><b>Check for references.</b> Orders may point to the id you are about to delete. Move them to the surviving id first.</li><li><b>Stop them coming back.</b> Add a unique constraint, or load with the MERGE pattern in the next chapter.</li></ul><p>This is safe only when id is never NULL, because of the <code>NOT IN</code> trap. MySQL does not allow the subquery to read the table being deleted from unless you wrap it in one more <code>SELECT</code>.</p>`},
+{id:'dup-pairs',title:'Pairs with a self join',q:'Which row is a copy of which?',sql:'SELECT a.id AS id_a, b.id AS id_b,\n  a.name, a.city\nFROM contacts a\nJOIN contacts b\n  ON a.name = b.name\n AND a.city = b.city\n AND a.id < b.id;',go:pairs,
+ sqls:[py('a = contacts.alias("a")\nb = contacts.alias("b")\n\nout = (a.join(b,\n    (F.col("a.name") == F.col("b.name"))\n    & (F.col("a.city") == F.col("b.city"))\n    & (F.col("a.id") < F.col("b.id")))\n  .select(\n    F.col("a.id").alias("id_a"),\n    F.col("b.id").alias("id_b"),\n    "a.name", "a.city"))')],note:`<p>This is the most flexible method, because the condition does not have to be equality. You can look for rows with the same name saved <b>within five minutes</b> of each other, or cities that sound alike.</p><p>It is also the slowest, and 100 copies make 4,950 pairs. It misses copies with a NULL in a compared column, since NULL never equals NULL. <code>GROUP BY</code> and <code>PARTITION BY</code> do treat NULLs as the same.</p>`},
+{id:'dup-near',title:'Near duplicates: clean, then compare',q:'What about "Ana", "ANA " and " ana"?',sql:"SELECT LOWER(TRIM(name)) AS clean,\n  COUNT(*) AS copies\nFROM signups\nGROUP BY LOWER(TRIM(name))\nHAVING COUNT(*) > 1;",go:near,
+ sqls:[py('out = (signups\n  .groupBy(\n    F.lower(F.trim("name"))\n     .alias("clean"))\n  .agg(F.count("*").alias("copies"))\n  .where(F.col("copies") > 1))')],note:`<p>Clean before you compare: spaces, upper and lower case, punctuation in phone numbers. The same expression works inside <code>PARTITION BY</code>, so any example in this chapter can use it.</p><p>For typing mistakes, <code>LEVENSHTEIN(a, b) <= 2</code> finds names that are at most two letters apart. Have a person check those before anything is deleted.</p><p>Avoid gluing columns together to compare them. "ab" + "c" and "a" + "bc" both make "abc". List the columns separately instead.</p>`},
+{id:'dup-check',title:'A quick uniqueness check',q:'Is this column really unique?',sql:'SELECT COUNT(*) AS n,\n  COUNT(DISTINCT email) AS uniq,\n  COUNT(*)\n    - COUNT(DISTINCT email) AS extra\nFROM users;',go:verify,
+ sqls:[py('uniq = F.countDistinct("email")\n\nout = users.agg(\n  F.count("*").alias("n"),\n  uniq.alias("uniq"),\n  (F.count("*") - uniq).alias("extra"))')],note:`<p>Run this before every join and every MERGE on a key you did not create yourself. It takes seconds and catches fan-out before it reaches a report. It also makes a good automatic test: stop the job if <code>extra</code> is not 0.</p><p><code>COUNT(DISTINCT …)</code> ignores NULLs, so missing emails also show up as extra.</p>`}]});
+
+</script>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const KW=/(--.*$|\/\*.*?\*\/)|('[^']*')|\b(SELECT|FROM|WHERE|INNER|LEFT|RIGHT|FULL|OUTER|SEMI|ANTI|CROSS|JOIN|ON|AS|AND|GROUP|ORDER|BY|HAVING|UNION|ALL|WITH|CASE|WHEN|THEN|ELSE|END|OVER|PARTITION|ROWS|RANGE|BETWEEN|UNBOUNDED|PRECEDING|FOLLOWING|CURRENT|ROW|NOT|EXISTS|IN|IS|NULL|DESC|WINDOW|STRUCT|COLLECT_LIST|SIZE|ARRAY_CONTAINS|EXPLODE|FLATTEN|LATERAL|VIEW|INLINE|LIMIT|QUALIFY|LOWER|TRIM|SORT_ARRAY|MERGE|INTO|USING|MATCHED|INSERT|UPDATE|SET|DELETE|VALUES|SOURCE|REPLACE|BEGIN|COMMIT|DISTINCT|IGNORE|NULLS|FILTER|MIN_BY|RECURSIVE|COALESCE|SUM|AVG|COUNT|MAX|MIN|LAG|LEAD|ROW_NUMBER|RANK|DENSE_RANK|NTILE|PERCENT_RANK|FIRST_VALUE|LAST_VALUE)\b/g;
+const PY=/(#.*$)|("[^"]*")|\b(def|return|while|not|for|in|lambda|True|False|F|Window|join|crossJoin|union|unionByName|distinct|partitionBy|orderBy|rowsBetween|rangeBetween|unboundedPreceding|unboundedFollowing|currentRow|over|alias|select|where|groupBy|agg|withColumns?|transform|drop|dropDuplicates|when|otherwise|desc|isin|isNull|isNotNull|when(?:Not)?Matched\w*|DeltaTable|merge|execute|raise|if|limit|broadcast)\b/g;
+const paint=(s,py)=>s.split('\n').map(l=>`<span class="l">${esc(l).replace(py?PY:KW,(m,c,q,k)=>c?`<em>${c}</em>`:q?`<i>${q}</i>`:`<b>${k}</b>`)||' '}</span>`).join('');
+// Draw [a, b] and {a, 1} as nested chips that can be marked one by one
+const parts=s=>{let d=0,o=[''];for(const c of s){if('[{'.includes(c))d++;if(']}'.includes(c))d--;if(c===','&&!d)o.push('');else o[o.length-1]+=c}return o.map(x=>x.trim()).filter(Boolean)};
+const nest=(v,p='')=>/^[\[{]/.test(v)?v[0]+parts(v.slice(1,-1)).map((x,i)=>`<span class="ch" data-p="${p}${i}">${nest(x,p+i+'-')}</span>`).join(', ')+v.at(-1):esc(v);
+let speed=1;const all=[];
+
+function mount(el,les){
+  const f=les.go(),N=f.fr.length,badges=new Set(f.fr.flatMap(x=>Object.keys(x.b)));
+  const wid=(t,c)=>Math.max(t.cols[c].length,...f.fr.flatMap(x=>x.v[t.id].map(r=>/^[\[{]/.test(r[c])?r[c].length*.8:r[c].length)));
+  const tb=t=>`<div class="tb ${badges.has(t.id)?'bg':''}" data-t="${t.id}"><table><caption>${t.title}</caption><thead><tr>${t.cols.map((c,i)=>`<th style="min-width:calc(${wid(t,i)}*.88ch + var(--cp,14px))">${c}</th>`).join('')}</tr></thead><tbody>${f.fr[0].v[t.id].map(r=>`<tr>${r.map(()=>'<td>&nbsp;</td>').join('')}</tr>`).join('')}</tbody></table><div class="bdg"></div><div class="box"></div></div>`;
+  el.innerHTML=`<pre class="sql" tabindex="0" aria-label="Code">${paint(les.sql,les.py)}</pre><div class="stage"><div class="sc"><div class="scene">${f.T.map(t=>t.id==='r'?`<div class="res">${tb(t)}</div>`:tb(t)).join('')}</div></div><p class="cap"></p><div class="ctl"><button class="pp"></button><button class="pv" aria-label="Previous step">Back</button><button class="nx" aria-label="Next step">Next</button><input type="range" min="0" max="${N-1}" aria-label="Step"><button class="sp" aria-label="Change speed"></button></div></div>`;
+  const scene=$('.scene',el),rng=$('input',el),pp=$('.pp',el),lines=$$('pre .l',el),D={};
+  f.T.forEach(t=>{const w=$(`[data-t="${t.id}"]`,el);D[t.id]={w,rows:$$('tbody tr',w).map(r=>[...r.cells]),bdg:$('.bdg',w),box:$('.box',w)}});
+  // Claws hang from a rail above their table, one per listed column.
+  let cl=null;
+  if(f.claws){const w=D[f.claws.t].w;w.classList.add('rig');w.insertAdjacentHTML('beforeend','<div class="rail"></div>'+f.claws.cols.map((c,k)=>`<div class="claw"><i></i><em>${k+1}</em><svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="M50 1C12 1 4 6 4 16V27M50 1C88 1 96 6 96 16V27"/><path class="tip" d="M4 27L20 33M96 27L80 33"/></svg><b></b></div>`).join(''));
+    el.classList.add('rigs');cl=$$('.claw',w)}
+  const pl={el,i:0,on:!calm,seen:false,tm:0};
+  const rect=(w,cells)=>{const o=w.getBoundingClientRect(),a=cells[0].getBoundingClientRect(),z=cells[cells.length-1].getBoundingClientRect();return{x:a.left-o.left,y:a.top-o.top,w:z.right-a.left,h:z.bottom-a.top}};
+  pl.draw=(pop)=>{
+    const x=f.fr[pl.i];
+    for(const id in D){const d=D[id];
+      d.rows.forEach((cs,r)=>cs.forEach((td,c)=>{
+        const v=x.v[id][r][c],old=td.dataset.v||'';
+        if(v!==old){if(/^[\[{]/.test(v))td.innerHTML=nest(v);else td.textContent=v||'\u00a0';td.dataset.v=v}
+        for(const h of td.getElementsByClassName('ch'))h.className='ch '+(x.m[`${id}.${r}.${c}.${h.dataset.p}`]||'');
+        const mk=x.m[`${id}.${r}.${c}`]||x.m[`${id}.${r}`]||'';
+        td.className=[x.base[`${id}.${r}`]||'',mk,v==='NULL'?'nul':'',pop&&v&&v!==old?'pop':''].join(' ');
+      }));
+      const b=x.b[id];if(b!=null){const q=rect(d.w,[d.rows[b][0]]);d.bdg.style.top=q.y+q.h/2-12+'px';d.bdg.textContent=b+1}d.bdg.style.opacity=b!=null?1:0;
+      const bx=x.box;if(bx&&bx.t===id){const q=rect(d.w,[d.rows[bx.a][bx.c],d.rows[bx.z][bx.c2??bx.c]]);Object.assign(d.box.style,{left:q.x-2+'px',top:q.y-2+'px',width:q.w+4+'px',height:q.h+4+'px',opacity:1})}else d.box.style.opacity=0;
+    }
+    if(cl){const d=D[f.claws.t];cl.forEach((e,k)=>{const o=(x.cl||{})[k],c=f.claws.cols[k],down=o&&o.r>=0,q=rect(d.w,[d.rows[down?o.r:0][c]]);
+      e.style.left=q.x+q.w/2+'px';$('i',e).style.height=(down?q.y-21:6)+'px';$('svg',e).style.width=Math.min(q.w-5,70)+'px';e.classList.toggle('shut',!!(o&&o.shut));e.classList.toggle('act',!!o);$('b',e).textContent=o&&o.hold||''})}
+    lines.forEach((l,i)=>l.classList.toggle('on',x.L.includes(i)));
+    $('.cap',el).innerHTML=x.cap;rng.value=pl.i;rng.setAttribute('aria-valuetext',`Step ${pl.i+1} of ${N}`);
+    if(pop&&!calm&&x.drop&&el.animate)x.drop.forEach(([k,t])=>{const[a,b,c]=t.split('.'),td=D[a].rows[b][c],to=rect(scene,[td]),fr=rect(scene,[cl[k]]),g=document.createElement('div');g.className='fly';g.textContent=td.textContent;g.style.cssText='left:0;top:0';scene.append(g);
+      const X=to.x+to.w/2-g.offsetWidth/2,Y=fr.y+24;g.animate([{transform:`translate(${X}px,${Y}px)`},{transform:`translate(${X}px,${to.y}px)`}],{duration:650/speed,easing:'cubic-bezier(.5,0,.9,.6)'}).onfinish=()=>g.remove()});
+    if(pop&&!calm&&x.fly&&el.animate){
+      const cell=k=>{const[t,r,c,e]=k.split('.'),R=D[t].rows[r];return e!=null?[$(`[data-p="${e}"]`,R[c])]:c!=null?[R[c]]:R},to=rect(scene,cell(x.fly[1]));
+      x.fly[0].forEach(k=>{const cs=cell(k),fr=rect(scene,cs),g=document.createElement('div');g.className='fly';g.textContent=cs.map(c=>c.textContent).join('  ');g.style.cssText=`left:0;top:0`;scene.append(g);
+        g.animate([{transform:`translate(${fr.x}px,${fr.y}px)`,opacity:1},{transform:`translate(${to.x+to.w/2-40}px,${to.y}px)`,opacity:.2}],{duration:600/speed,easing:'cubic-bezier(.5,0,.2,1)'}).onfinish=()=>g.remove()});
+    }
+  };
+  pl.lab=()=>{pp.textContent=pl.on?'Pause':'Play';$('.sp',el).textContent=speed+'×'};
+  pl.run=()=>{clearTimeout(pl.tm);if(pl.on&&pl.seen)pl.tm=setTimeout(()=>{pl.i=(pl.i+1)%N;pl.draw(pl.i>0);pl.run()},f.fr[pl.i].ms/speed)};
+  pl.go=(i)=>{pl.on=false;pl.i=(i+N)%N;pl.draw(true);pl.lab();pl.run()};
+  pp.onclick=()=>{pl.on=!pl.on;pl.lab();pl.run()};
+  $('.pv',el).onclick=()=>pl.go(pl.i-1);$('.nx',el).onclick=()=>pl.go(pl.i+1);rng.oninput=()=>pl.go(+rng.value);
+  $('.sp',el).onclick=()=>{speed=speed===1?2:speed===2?.5:1;all.forEach(p=>{p.lab();p.run()})};
+  if(calm)pl.i=N-1;pl.draw(false);pl.lab();return pl;
+}
+
+// Page
+const main=$('#main'),pg={id:'frame-playground',title:'Try any frame',q:'Pick where the window starts and ends, and watch what each row can see.'};
+main.innerHTML=`<div class="setup"><h2>Before you start</h2><p>Each example shows both SQL and PySpark. The PySpark snippets assume these two imports, and DataFrames with the same names as the tables.</p><pre class="sql alt">${paint('import pyspark.sql.functions as F\nfrom pyspark.sql import Window',1)}</pre></div>`+C.map(c=>`<section id="s-${c.id}"><div class="chap" id="${c.id}"><h2>${c.t}</h2><p>${c.p}</p>${c.x||''}</div>${c.l.map(l=>`<article class="les" id="${l.id}"><h3>${l.title}</h3><p class="q">${l.q}</p>${l.py||l.lang?`<h4 class="lang">${l.lang||'PySpark'}</h4>`:''}<div class="pl"></div>${(l.sqls||[]).map(a=>`<h4>${a[0]}</h4><pre class="sql alt" tabindex="0">${paint(a[1],a[3])}</pre>${a[2]}`).join('')}${l.sqls?'<h4>What is happening</h4>':''}${l.note}${l.alt?`<h4>${l.alt[0]}</h4><pre class="sql alt" tabindex="0">${paint(l.alt[1])}</pre>`:''}</article>`).join('')}</section>`).join('');
+$('#s-windows').insertAdjacentHTML('beforeend',`<article class="les" id="${pg.id}"><h3>${pg.title}</h3><p class="q">${pg.q}</p><div class="pick"><label>Function<select id="pf">${['SUM','AVG','MAX','MIN','COUNT'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Window starts<select id="ps">${FO.slice(0,-1).map(o=>`<option value="${o[0]}">${o[1].toLowerCase()}</option>`).join('')}</select></label><label>Window ends<select id="pe"></select></label></div><div class="pl"></div><h4>The same thing in PySpark</h4><pre class="sql alt" id="ppy" tabindex="0"></pre><p>The end can never come before the start, so the second list changes to match. Try <b>unbounded preceding</b> to <b>1 preceding</b>: it gives everything before today, which is useful for asking "is this a new record?"</p></article>`);
+$$('pre[data-s]').forEach(p=>p.innerHTML=paint(p.dataset.s));
+const nav=C.map(c=>[c,c.id==='windows'?[...c.l,pg]:c.l]);
+$('#side').innerHTML=nav.map(([c,l])=>`<b>${c.t}</b>${l.map(x=>`<a href="#${x.id}">${x.title}</a>`).join('')}`).join('');
+$('#jump').innerHTML=nav.map(([c,l])=>`<optgroup label="${c.t}">${l.map(x=>`<option value="${x.id}">${x.title}</option>`).join('')}</optgroup>`).join('');
+// Phones cancel a smooth scroll while the native picker closes, so jump instantly, then re-check.
+let jumping=0;
+$('#jump').onchange=e=>{
+  const id=e.target.value,el=document.getElementById(id),go=()=>{if(Math.abs(el.getBoundingClientRect().top-76)>8)el.scrollIntoView({behavior:'instant',block:'start'})};
+  clearTimeout(jumping);e.target.blur();go();
+  const t=[60,300,650];const next=()=>{go();const d=t.shift();if(d)jumping=setTimeout(next,d);else{jumping=0;mark(id)}};jumping=setTimeout(next,0);
+};
+['touchstart','wheel'].forEach(x=>addEventListener(x,()=>{clearTimeout(jumping);jumping=0},{passive:true}));
+
+const seeP=new IntersectionObserver(es=>es.forEach(e=>{const p=e.target.pl;if(p){p.seen=e.isIntersecting;p.run()}}),{threshold:.25});
+const add=(el,l)=>{if(el.pl){clearTimeout(el.pl.tm);all.splice(all.indexOf(el.pl),1);seeP.unobserve(el)}el.pl=mount(el,l);all.push(el.pl);seeP.observe(el)};
+C.forEach(c=>c.l.forEach(l=>add($('#'+l.id+' .pl'),l)));
+const pf=$('#pf'),st=$('#ps'),en=$('#pe');
+const upd=()=>{const s=+st.value,keep=en.value===''?1:+en.value,o=FO.filter(x=>x[0]>=s&&x[0]!==-99);en.innerHTML=o.map(x=>`<option value="${x[0]}">${x[1].toLowerCase()}</option>`).join('');en.value=o.some(x=>x[0]===keep)?keep:o[0][0];add($('#'+pg.id+' .pl'),play(s,+en.value,pf.value));$('#ppy').innerHTML=paint(pyFrame(s,+en.value,pf.value),1)};
+st.value=-1;upd();[pf,st,en].forEach(x=>x.onchange=upd);
+
+const mark=id=>{$$('#side a').forEach(a=>{const on=a.hash==='#'+id;if(on&&!a.classList.contains('on')){const s=$('#side');s.scrollTop=a.offsetTop-s.clientHeight/2}a.classList.toggle('on',on)});$('#jump').value=id};
+const seeL=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!jumping)mark(e.target.id)}),{rootMargin:'-25% 0px -70% 0px'});
+$$('.les').forEach(a=>seeL.observe(a));mark(C[0].l[0].id);
+const redraw=()=>all.forEach(p=>p.draw(false));let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(redraw,120)});document.fonts?.ready.then(redraw);
+if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
+
+// Hero: a three-bar window sliding over the bars
+const H=[38,62,45,80,55,92,70,48,84,66],h=$('#hero');
+h.innerHTML=H.map(v=>`<b style="height:${v}%">${v}</b>`).join('')+'<u><span></span></u><s></s>';
+let hi=0;const hs=()=>{const a=(H[hi]+H[hi+1]+H[hi+2])/3;$('u',h).style.left=$('s',h).style.left=hi*10+'%';$('s',h).style.bottom=a+'%';$('u span',h).textContent='avg '+a.toFixed(0);hi=(hi+1)%8};
+hs();if(!calm)setInterval(hs,1500);
+}
+
+</script>
+</body></html>

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Animated Rust guide</title>
+<meta name="description" content="Animated examples that show how Rust works, one line at a time.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Manrope:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#f1f3f4);--soft:light-dark(#535c64,#a9b2ba);--line:light-dark(#101418,#8b959e);--rule:light-dark(#dcdfe1,#2c343b);--panel:light-dark(#f5f4f2,#181e24);--acc:#ff8a4c;--grn:#8fdc9f;--red:#f5a3a3;--yel:#ffd84a;--shr:light-dark(#1f6fe5,#7db2ff);--exc:light-dark(#8a2be2,#c79bff);--bad:light-dark(#d11f2f,#ff7b86)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;font-weight:800;text-wrap:balance;margin:0}h2{font-size:clamp(32px,5vw,46px)}h3{font-size:24px}
+p{margin:0 0 12px;max-width:68ch}a{color:inherit}html{scroll-padding-top:76px}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}code{overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:4px}
+button,select,input{font:inherit;color:inherit}:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--acc);color:#101418;padding:clamp(28px,5vw,60px) max(16px,4vw) clamp(24px,4vw,44px)}
+header h1{font-size:clamp(34px,6vw,52px);max-width:17ch}header p{margin:14px 0 0;font-size:17px;max-width:54ch}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0 0;padding:0;list-style:none;font-weight:600;font-size:15px}
+.key li{display:flex;align-items:center;gap:8px}.key svg{width:44px;height:12px;overflow:visible}
+.hero{display:grid;grid-template-columns:1fr 1fr 1fr;gap:clamp(10px,3vw,34px);margin-top:28px;position:relative}
+.hero div{border:4px solid #101418;border-radius:10px;height:clamp(120px,20vw,190px);padding:8px 12px;font:700 clamp(15px,2.4vw,22px) "JetBrains Mono",monospace;transition:background .5s,opacity .5s}
+.hero div.on{background:#fff}.hero div.off{opacity:.45;border-style:dashed}
+.hero b{position:absolute;bottom:14%;left:0;width:calc(33.3% - 40px);margin-left:14px;background:#101418;color:#fff;border-radius:7px;padding:clamp(8px,2vw,18px) 4px;text-align:center;font:700 clamp(15px,2.6vw,24px) "JetBrains Mono",monospace;transition:left .9s cubic-bezier(.5,0,.2,1)}
+</style>
+<header><h1>Rust, one line at a time</h1>
+<p>Each example runs in slow motion so you can see who owns a value, who is only borrowing it, and exactly where the compiler says no. Pause any of them to step through.</p>
+<ul class="key"><li><svg><line x1="0" y1="6" x2="36" y2="6" stroke="#101418" stroke-width="3"/><path d="M36 1l8 5-8 5z"/></svg>Owns</li><li><svg><line x1="0" y1="6" x2="36" y2="6" stroke="#0b4fb8" stroke-width="3" stroke-dasharray="6 4"/><path d="M36 1l8 5-8 5z" fill="#0b4fb8"/></svg>Shared borrow, <code style="background:none;padding:0">&amp;</code></li><li><svg><line x1="0" y1="6" x2="36" y2="6" stroke="#6410b8" stroke-width="5"/><path d="M36 0l9 6-9 6z" fill="#6410b8"/></svg>Exclusive borrow, <code style="background:none;padding:0">&amp;mut</code></li></ul>
+<div class="hero" id="hero" role="img" aria-label="One value moving between three variables. Only one of them owns it at any moment."><div>a</div><div>b</div><div>c</div><b>"hello"</b></div></header>
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);max-width:1300px;margin:auto}nav.side{display:none}
+.jump{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--rule);padding:8px max(16px,4vw)}
+.jump select{width:100%;height:44px;font-size:16px;font-weight:700;border:1.5px solid var(--line);background:var(--bg);border-radius:6px;padding:0 10px}
+main{padding:0 max(16px,4vw) 60px}
+@media(min-width:1000px){.jump{display:none}.wrap{grid-template-columns:250px minmax(0,1fr)}nav.side{display:block;position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 8px 40px 24px;border-right:1px solid var(--rule);font-size:14px}html{scroll-padding-top:20px}main{padding:0 40px 60px}}
+.side b{display:block;margin:18px 0 4px;font-size:15px}.side a{display:block;padding:4px 10px;text-decoration:none;color:var(--soft);line-height:1.35;border-radius:5px}.side a:hover{color:var(--ink)}.side a.on{background:var(--acc);color:#101418;font-weight:700}
+.chap{padding:56px 0 4px}.chap p{font-size:17px;margin-top:14px}
+.les{padding:34px 0 40px;border-bottom:1px solid var(--rule);max-width:860px}.les .q{color:var(--soft);margin:6px 0 10px;font-size:17px}
+.verd{display:inline-block;font-weight:800;font-size:14px;padding:3px 11px;border-radius:5px;margin:0 0 14px;color:#101418;background:var(--grn)}.verd.no{background:var(--red)}
+pre.src{margin:0;background:light-dark(#101418,#20272e);color:#f1f3f4;border-radius:8px 8px 0 0;padding:14px 0;overflow-x:auto;font-size:13.5px;line-height:23px;position:relative}
+pre.src .l{display:block;width:max-content;min-width:100%;padding:0 14px 0 calc(12px + var(--gut,0px));border-left:4px solid transparent;transition:background .25s;height:23px}
+pre.src .l.on{background:#43291a;border-color:var(--acc)}pre.src .l.er{background:#5a1d24;border-color:#ff7b86}pre.src b{color:#ffa873}pre.src i{color:#8fdc9f;font-style:normal}pre.src em{color:#a9b2ba}pre.src u{color:#8fc0ff;text-decoration:none}
+pre.alt{border-radius:8px;margin-bottom:12px}pre.alt:not(:has(.l)){padding:14px 18px}
+.bar{position:absolute;width:17px;border-radius:5px;font:700 12px/20px "JetBrains Mono",monospace;text-align:center;color:#101418;transition:height .5s,top .5s,background .3s;overflow:hidden}
+.stage{border:1.5px solid var(--line);border-radius:0 0 8px 8px;margin-bottom:18px;background:var(--bg)}.stage.bad{border-color:var(--bad)}
+.scene{position:relative;display:flex;flex-wrap:wrap;gap:16px clamp(26px,7vw,70px);padding:14px 12px 16px 26px}
+.zone{flex:1 1 118px}.zone.full{flex-basis:100%}
+.zone h4{margin:0 0 8px;font-size:14px;color:var(--soft);font-weight:700}.zone .its{display:flex;flex-direction:column;gap:12px;align-items:flex-start}.zone.row .its{flex-direction:row;flex-wrap:wrap;gap:10px;min-height:40px}
+.it{border:1.8px solid var(--line);border-radius:7px;background:var(--bg);font:400 14px/1.3 "JetBrains Mono",monospace;display:flex;align-items:stretch;max-width:100%;position:relative;z-index:1}
+.it .n{font-weight:700;background:var(--panel);padding:7px 8px;border-radius:5px 0 0 5px;border-right:1.2px solid var(--line);flex:none}.it .v{padding:7px 9px;overflow-wrap:anywhere}
+.it.g,.it.g .n{background:var(--grn);color:#101418}.it.r,.it.r .n{background:var(--red);color:#101418}.it.y,.it.y .n{background:var(--yel);color:#101418}
+.it.gone{border-style:dashed;opacity:.5}.it.gone .v{font-style:italic;font-family:Manrope,sans-serif}
+.it.freed{border-style:dashed;border-color:var(--bad);opacity:.55;text-decoration:line-through}
+.cs{display:flex}.ce{padding:7px 9px;border-left:1.2px solid var(--line)}.ce:first-child{border:0}.ce.g{background:var(--grn);color:#101418}.ce.y{background:var(--yel);color:#101418}.ce.r{background:var(--red);color:#101418}.ce.em{opacity:.35}
+.wr{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--shr);border-radius:8px;padding:4px 9px 4px 7px}.wr>s{color:var(--shr);font-weight:700;text-decoration:none}.wr.y{background:var(--yel);color:#101418}.wr.y>s{color:#101418}.wr.g{background:var(--grn);color:#101418}
+svg.ar{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+svg.ar path.p{fill:none;stroke-width:2.4}
+svg.ar .own{color:var(--ink)}svg.ar .shr{color:var(--shr)}svg.ar .exc{color:var(--exc)}svg.ar .bad{color:var(--bad)}svg.ar g path.p{stroke:currentColor}svg.ar g path.h{fill:currentColor}svg.ar .shr path.p,svg.ar .bad path.p{stroke-dasharray:6 4}svg.ar .exc path.p{stroke-width:4.2}
+.out{margin:0;max-width:none;padding:8px 14px;border-top:1px solid var(--rule);font:14px/1.5 "JetBrains Mono",monospace;min-height:38px;white-space:pre-wrap;background:var(--panel)}.out::before{content:"prints  ";color:var(--soft);font-family:Manrope,sans-serif;font-weight:700}
+.out.er{background:light-dark(#fde8e9,#3a1519);color:light-dark(#8e0f1c,#ffb3b9);font-weight:700}.out.er::before{content:""}
+.cap{margin:0;max-width:none;padding:10px 14px;min-height:6em;border-top:1px solid var(--rule);font-weight:600;line-height:1.45}
+.ctl{display:flex;align-items:center;gap:6px;padding:4px 8px;border-top:1px solid var(--rule)}
+.ctl button{min-width:44px;height:44px;border:0;background:none;border-radius:6px;font-weight:700;font-size:14px;cursor:pointer;padding:0 8px}.ctl button:hover{background:var(--panel)}
+.ctl .pp{min-width:66px;background:var(--ink);color:var(--bg);height:36px}.ctl .pp:hover{background:var(--soft)}.ctl input{flex:1;accent-color:var(--ink);height:44px;width:40px}
+.les ul{padding-left:20px;margin:0 0 12px;max-width:68ch}.les li{margin:5px 0}.les h4.s{margin:22px 0 8px;font-size:17px}.les pre.alt+p,.les pre.alt+ul{margin-top:12px}
+footer{padding:28px max(16px,4vw);background:var(--acc);color:#101418;font-size:15px}
+@media(max-width:600px){.scene{gap:14px 24px;padding:12px 8px 14px 24px}.it{font-size:13px}.it .n,.it .v,.ce{padding:6px 6px}}
+pre.src .gp,pre.src .gx{border-radius:3px;padding:2px 0}pre.src .gp{background:rgba(72,214,188,.26);box-shadow:inset 0 -2px #48d6bc}pre.src .gx{background:rgba(160,150,255,.28);box-shadow:inset 0 -2px #a096ff}pre.src .gx .gp{background:#12574e}
+b.gx,b.gp{color:#101418;padding:1px 7px;border-radius:4px}b.gx{background:#c3bdff}b.gp{background:#86e6d4}
+.stage.top{display:flex;flex-direction:column}.stage.top .cap{order:-1;border-top:0;border-bottom:1px solid var(--rule)}
+.it.bare{border:0;background:none;display:block}
+.pc{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.tag{font-weight:700;border:1.5px solid var(--line);border-radius:4px;padding:2px 8px;background:var(--bg)}
+.bx{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:58px;padding:13px;background:#d09a5b;border:2.5px solid #7a5128;border-radius:4px;transition:all .3s}.bx .bx{background:#e3b67c}
+.bx>u{position:absolute;left:0;right:0;top:0;height:9px;background:#f3dfb4;border-bottom:1.5px solid #7a5128}
+.bx>.wt,.bx>.void{opacity:.28}.bx.op{background:repeating-linear-gradient(45deg,transparent 0 6px,rgba(160,110,50,.18) 6px 8px);border-style:dashed;border-top-color:transparent}.bx.op>.wt,.bx.op>.void{opacity:1}
+.void{font:700 13px Manrope,sans-serif;color:#5b3a1a}.bx.op>.void{color:var(--ink)}
+.it.slip{display:flex;flex-direction:column;gap:3px;background:#fff8d6;color:#101418;border:1.5px solid #b59f4e;border-radius:2px;padding:9px 11px;font:600 13.5px/1.35 Manrope,sans-serif;box-shadow:3px 3px 0 rgba(0,0,0,.16)}.slip strong{font:700 16px "JetBrains Mono",monospace;border-bottom:1.5px dashed #b59f4e;padding-bottom:4px;margin-bottom:3px}
+.slip span{display:flex;gap:6px}.slip i{font-style:normal;width:12px;flex:none}.slip .ok{color:#14682b}.slip .no{color:#b01020}.it.slip.gone{transform:rotate(-4deg)}
+.who{text-align:left}.who svg{display:block}.say{display:block;border:1.8px solid var(--line);border-radius:4px 12px 12px 12px;padding:6px 10px;font:600 13.5px/1.35 Manrope,sans-serif;background:var(--bg);margin-top:4px}
+.wv{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700}
+</style>
+<div class="jump"><select id="jump" aria-label="Jump to an example"></select></div>
+<div class="wrap"><nav class="side" id="side" aria-label="Examples"></nav><main id="main"></main></div>
+<footer>Every example was compiled with Rust 1.97, and every error message is the compiler's own. To save space, the snippets leave out <code style="background:none;padding:0">fn main() { … }</code> around the code.</footer>
+<script>
+// Recorder: items live in zones and keep their key (k) as they move, so the player can animate them.
+// Item: {k, n name, v value, cells [..], w ['&',..] wrappers, c class, fr key it flies out of}. Arrow: [from, to, own|shr|exc|bad].
+function R(zones){
+  const z=Object.fromEntries(zones.map(q=>[q[0],[]])),f={zones:zones.map(([id,t,o])=>({id,t,o:o||''})),fr:[],ar:[],out:'',bars:[],
+    find:k=>Object.values(z).flat().find(i=>i.k===k),
+    put(id,it){f.del(it.k);z[id].push({...it})},set(k,o){Object.assign(f.find(k),o)},del(k){for(const i in z)z[i]=z[i].filter(x=>x.k!==k)},
+    say(cap,o={}){f.fr.push({ms:2700,L:[],m:{},...o,cap,ar:JSON.parse(JSON.stringify(f.ar)),out:f.out,bars:JSON.parse(JSON.stringify(f.bars)),z:JSON.parse(JSON.stringify(z))});Object.values(z).flat().forEach(i=>delete i.fr)}};
+  return f;
+}
+const SH=[['s','Stack'],['h','Heap']];
+
+function mv(){const f=R(SH);
+  f.put('s',{k:'a',n:'a',v:'ptr, len 2'});f.put('h',{k:'t',cells:['h','i']});f.ar=[['a','t','own']];f.say('<b>a</b> owns the text. The stack holds a small handle. The letters themselves live on the heap.',{L:[0]});
+  f.set('a',{v:'moved',c:'gone'});f.put('s',{k:'b',n:'b',v:'ptr, len 2',fr:'a'});f.ar=[['b','t','own']];f.say('The handle <b>moves</b> to b. The letters stay where they are, and nothing is copied.',{L:[1]});
+  f.ar=[['b','t','own'],['a','t','bad']];f.say('Why can\'t both keep it? At the end, each owner frees its memory. Two owners would <b>free the same letters twice</b>.',{ms:3700,L:[1],m:{t:'r'}});
+  f.ar=[['b','t','own']];f.say('So after a move, the old name is empty, and using it is an error.',{ms:4200,L:[2],m:{a:'r'},err:'error[E0382]: borrow of moved value: `a`'});return f}
+function cp(){const f=R(SH);
+  f.put('s',{k:'x',n:'x',v:'5'});f.say('A number is small and lives entirely on the stack.',{L:[0],ms:2000});
+  f.put('s',{k:'y',n:'y',v:'5',fr:'x'});f.say('So <code>=</code> simply <b>copies</b> it. There is no heap memory to free, so two of them are harmless.',{L:[1],m:{x:'g',y:'g'}});
+  f.put('s',{k:'a',n:'a',v:'ptr, len 2'});f.put('h',{k:'t',cells:['h','i']});f.ar=[['a','t','own']];f.say('A String is different. It has a buffer on the heap.',{L:[2],ms:2100});
+  f.put('s',{k:'b',n:'b',v:'ptr, len 2',fr:'a'});f.put('h',{k:'u',cells:['h','i'],fr:'t'});f.ar.push(['b','u','own']);f.say('<code>.clone()</code> makes a <b>second buffer</b>. Now each name owns its own letters.',{L:[3],m:{t:'g',u:'g'},ms:3100});
+  f.out='5 5 hi hi';f.say('All four are usable. The clone was the only expensive step.',{L:[4],ms:3500});return f}
+function nll(){const f=R(SH);
+  f.put('s',{k:'s',n:'s',v:'ptr, len 2'});f.put('h',{k:'t',cells:['h','i']});f.ar=[['s','t','own']];f.say('s owns the text.',{L:[0],ms:1600});
+  f.put('s',{k:'r1',n:'r1',v:'&s'});f.ar.push(['r1','s','shr']);f.say('r1 borrows s. It can look, but not change anything.',{L:[1],ms:2100});
+  f.put('s',{k:'r2',n:'r2',v:'&s'});f.ar.push(['r2','s','shr']);f.say('So can r2. <b>Any number of readers</b> is fine, because nobody is writing.',{L:[2]});
+  f.out='hi hi';f.say('This is the <b>last time</b> r1 and r2 are used.',{L:[3],m:{r1:'g',r2:'g'},ms:2300});
+  f.set('r1',{c:'gone',v:'finished'});f.set('r2',{c:'gone',v:'finished'});f.ar=[['s','t','own']];f.say('Their borrows end <b>here</b>, at the last use, and not at the closing brace.',{L:[3],ms:3000});
+  f.put('s',{k:'w',n:'w',v:'&mut s'});f.ar.push(['w','s','exc']);f.say('No readers are left, so w can have <b>exclusive</b> access. Until w is finished, not even s may be used directly.',{L:[4],ms:3500});
+  f.set('s',{v:'ptr, len 3'});f.set('t',{cells:['h','i','!']});f.say('w changes the text through s.',{L:[5],m:{'t.2':'g'},ms:2200});
+  f.out='hi hi\nhi!';f.say('Many readers, <b>or</b> one writer. Never both at the same time.',{L:[6],ms:3600});return f}
+function conf(){const f=R([['s','Stack'],['h','Heap']]);
+  f.put('s',{k:'v',n:'v',v:'len 3, cap 3'});f.put('h',{k:'t',cells:[1,2,3]});f.ar=[['v','t','own']];f.say('v owns a buffer with room for exactly three numbers.',{L:[0],ms:2300});
+  f.put('s',{k:'first',n:'first',v:'&v[0]'});f.ar.push(['first','t.0','shr']);f.say('first points <b>straight into</b> that buffer.',{L:[1],m:{'t.0':'y'}});
+  f.say('Now push a 4. The buffer is full, so what would have to happen?',{L:[2],ms:2300,m:{t:'y'}});
+  f.set('t',{c:'freed'});f.put('h',{k:'n',cells:[1,2,3,4],fr:'t'});f.set('v',{v:'len 4, cap 6'});f.ar=[['v','n','own'],['first','t.0','bad']];f.say('v would move to a bigger buffer and free the old one. first would be left pointing at <b>memory that is gone</b>.',{L:[2],ms:4200});
+  f.del('n');f.set('t',{c:''});f.set('v',{v:'len 3, cap 3'});f.ar=[['v','t','own'],['first','t.0','shr']];f.say('Rust never lets that happen. push needs exclusive access, and first is still borrowing because line 4 uses it.',{L:[2],LE:1,ms:4800,m:{first:'r',v:'r'},err:'error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable'});return f}
+
+function mem(){const f=R(SH);
+  f.put('s',{k:'n',n:'n',v:'7'});f.say('A plain number sits right on the stack. No pointer.',{L:[0],ms:2100});
+  f.put('s',{k:'s',n:'s',v:'ptr, len 3, cap 3'});f.put('h',{k:'t',cells:['h','e','y']});f.ar=[['s','t','own']];f.say('A <b>String</b> is three numbers on the stack: a pointer, a length and a capacity. The letters are on the heap.',{L:[1],ms:3500});
+  f.put('s',{k:'b',n:'b',v:'ptr'});f.put('h',{k:'nine',v:'9'});f.ar.push(['b','nine','own']);f.say('A <b>Box</b> is only a pointer. It owns one value on the heap.',{L:[2]});
+  f.put('s',{k:'r',n:'r',v:'ptr'});f.ar.push(['r','s','shr']);f.say('<b>&s</b> is also just a pointer, but it points at <b>s on the stack</b>, not at the letters. And it owns nothing.',{L:[3],ms:3700});
+  f.out='7 hey 9 hey';f.say('So yes: String, Box and & all keep a pointer on the stack. The difference is <b>who owns</b> what is at the other end.',{L:[4],ms:3900});
+  f.set('r',{c:'gone',v:'gone'});f.ar.pop();f.say('At the end, names are dropped in reverse. r goes first. It owned nothing, so nothing is freed.',{ms:2800});
+  f.set('b',{c:'gone',v:'dropped'});f.set('nine',{c:'freed'});f.ar.pop();f.say('b owned the 9, so the 9 is freed.',{ms:2000});
+  f.set('s',{c:'gone',v:'dropped'});f.set('t',{c:'freed'});f.set('n',{c:'gone',v:'gone'});f.ar=[];f.say('s owned the letters, so they are freed too. You never wrote any cleanup code.',{ms:3500});return f}
+function hops(){const f=R(SH);
+  f.put('s',{k:'v',n:'v',v:'len 2, cap 2'});f.put('h',{k:'t',cells:[1,2]});f.ar=[['v','t','own']];f.say('v is a small handle on the stack. The numbers are on the heap.',{L:[0],ms:2200});
+  f.put('s',{k:'r',n:'r',v:'&mut v'});f.ar.push(['r','v','exc']);f.say('r points at <b>v itself</b>, not at the numbers. That makes two hops: r to v, then v to the heap.',{L:[1],ms:3400});
+  f.say('push follows both hops. The buffer is full, so the Vec needs a bigger one.',{L:[2],ms:2600,m:{v:'y',t:'y'}});
+  f.set('t',{c:'freed'});f.put('h',{k:'u',cells:[1,2,3,'–'],fr:'t'});f.set('v',{v:'len 3, cap 4'});f.ar=[['v','u','own'],['r','v','exc']];f.say('New buffer, and <b>v\'s pointer, length and capacity all change</b>. This is why push needs <code>&mut Vec</code>: the handle itself is edited.',{L:[2],ms:4300,m:{v:'g','u.2':'g'}});
+  f.del('t');f.say('r is still valid. It points at v, and v has not moved.',{L:[2],ms:2700,m:{r:'g'}});
+  f.set('r',{c:'gone',v:'finished'});f.ar=[['v','u','own']];f.out='[1, 2, 3]';f.say('r is finished, so v can be used directly again.',{L:[3],ms:3200});return f}
+
+function clos(){const f=R([['v','nums'],['c','The closure |x| x * 10','full'],['b','big']]);
+  f.put('v',{k:'t',cells:[1,2,3]});f.say('<code>.iter()</code> will hand out a reference to each number, one at a time.',{L:[0,1,2],ms:2600});
+  f.put('c',{k:'x',n:'x',v:'?',c:'gone'});f.say('<code>.map()</code> only <b>stores</b> the closure. Nothing runs yet, and x has no value.',{L:[3],ms:2900});
+  const o=[];[1,2,3].forEach((n,i)=>{f.put('c',{k:'x',n:'x',v:'&'+n,fr:'t.'+i});f.ar=[];f.say(i?`Next item. x is a <b>new x</b>, holding &${n}.`:'<code>collect</code> asks for an item. The iterator passes <b>&1</b> into the gap between the pipes. That is what x is.',{L:i?[3]:[3,4],ms:i?1700:3900,m:{['t.'+i]:'y',x:'y'}});
+    f.put('c',{k:'res',v:String(n*10),fr:'x'});f.say(`Run the body: ${n} * 10 = <b>${n*10}</b>.`,{L:[3],ms:1500,m:{res:'g'}});o.push(n*10);f.del('res');f.put('b',{k:'o',cells:[...o]});f.say('collect stores the answer.',{L:[4],ms:1200,m:{['o.'+i]:'g'},move:['res','o.'+i]})});
+  f.del('x');f.out='[10, 20, 30]';f.say('You never call the closure yourself. <b>map calls it</b>, once for each item, and chooses what goes into x.',{L:[5],ms:4200});return f}
+function iters(){const f=R([['v','v'],['c','The loop variable s'],['e','After each turn','full']]);const A=['a','b'];
+  f.put('v',{k:'t',cells:['"a"','"b"']});f.say('v owns two Strings.',{L:[0,1],ms:1700});let out='';
+  A.forEach((x,i)=>{f.put('c',{k:'s',n:'s',v:`&"${x}"`});f.ar=[['s','t.'+i,'shr']];out+=x+' ';f.out=out;f.say(i?'And the next one. The Strings never leave v.':'<b>v.iter()</b> lends you a reference. s only <b>points at</b> the String.',{L:[2,3],ms:i?2000:3000,m:{['t.'+i]:'y'}})});
+  f.del('s');f.ar=[];f.say('Loop finished. <b>v is still full</b> and can be used again.',{L:[4],ms:2600,m:{t:'g'}});
+  A.forEach((x,i)=>{const cs=A.map((y,j)=>j<=i?'–':`"${y}"`);f.set('t',{cells:cs});f.put('c',{k:'s',n:'s',v:`"${x}"`,fr:'t.'+i});out+=x+' ';f.out=out;f.say(i?'The second String moves out as well.':'<b>for s in v</b> calls <code>into_iter()</code>. Now the String itself <b>moves out</b> of v and into s.',{L:[5,6],ms:i?2000:3500,m:{s:'g'}});
+    f.del('s');f.put('e',{k:'d'+i,v:`"${x}" freed`,c:'freed',fr:'s'});f.say('s owned it, so it is freed at the end of the turn.',{L:[7],ms:1900})});
+  f.del('t');f.put('v',{k:'t',v:'moved',c:'gone'});f.say('v is gone. Using it after this loop would be an error.',{ms:3600,L:[5]});return f}
+function capt(){const f=R(SH);
+  f.put('s',{k:'name',n:'name',v:'ptr, len 3'});f.put('h',{k:'t',cells:['A','n','a']});f.ar=[['name','t','own']];f.say('name owns the text.',{L:[0],ms:1700});
+  f.set('name',{c:'gone',v:'moved'});f.put('s',{k:'hi',n:'hi',v:'closure { name: ptr }',fr:'name'});f.ar=[['hi','t','own']];f.say('A closure is a small box that <b>carries the variables it uses</b>. With <code>move</code>, it takes ownership of name.',{L:[1,2,3],ms:4000,m:{hi:'g'}});
+  f.say('Calling it is fine. It brought its own name along.',{L:[4],ms:2600,m:{hi:'g',t:'g'}});
+  f.say('But the outer name was emptied when the closure was made, on line 2, not when it was called.',{L:[5],ms:4600,m:{name:'r'},err:'error[E0382]: borrow of moved value: `name`'});return f}
+
+function peel(){const f=R([['v','v'],['g','What filter hands over'],['p','The pattern'],['b','big']]);
+  f.put('v',{k:'t',cells:[1,2,3]});f.say('<code>.iter()</code> gives <b>&1</b>, not 1. That is the first &.',{L:[0,1,2],ms:2400});
+  [1,2,3].forEach((n,i)=>{const L=[3];f.put('g',{k:'val',w:['&','&'],v:String(n),fr:'t.'+i});f.put('p',{k:'pat',w:['&','&'],v:'n'});
+    if(!i){f.say('filter must not take your item, so it lends you a <b>reference to that reference</b>. There is the second &.',{L,ms:3800,m:{'val~0':'y','t.0':'y'}});
+      f.say('Lay the picture over the value. The first & in the pattern lines up with the outer &.',{L,ms:2900,m:{'val~0':'g','pat~0':'g'}});
+      f.set('val',{w:['&']});f.set('pat',{w:['&']});f.say('In a pattern, & does not add anything. It says "there is a reference here", and that layer is <b>accounted for</b>.',{L,ms:2700,m:{'val~0':'g','pat~0':'g'}})}
+    f.set('val',{w:[]});f.set('pat',{w:[],v:'n = '+n});const ok=n>2;f.say(i?`Peel twice: n is ${n}. ${n} &gt; 2? <b>${ok?'Yes, keep it.':'No.'}</b>`:'Off comes the second one. n is plain <b>1</b>. Is 1 &gt; 2? No.',{L,ms:i?2100:3100,m:{val:ok?'g':'r',pat:ok?'g':'r'}});
+    if(ok){f.put('b',{k:'o',cells:['&3'],fr:'val'})}});
+  f.del('val');f.del('pat');f.ar=[['o.0','t.2','shr']];f.out='[3]';f.say('big holds the original <b>&3</b>, still pointing into v. Peeling only affected the name n inside the closure.',{L:[4,5],ms:4200});return f}
+function ergo(){const f=R(SH);
+  f.put('s',{k:'u',n:'user',v:'Some(ptr)'});f.put('h',{k:'t',cells:['A','n','a']});f.ar=[['u','t','own']];f.say('user owns an Option with a String inside.',{L:[0],ms:2100});
+  f.put('s',{k:'tmp',v:'&user'});f.ar.push(['tmp','u','shr']);f.say('We match on <b>&user</b>, so we have a reference to the whole Option.',{L:[1],ms:2600});
+  f.say('But the pattern is <code>Some(n)</code>, with no & in it. A reference against a plain pattern. Why does it fit?',{L:[2],ms:3500,m:{tmp:'y'}});
+  f.put('s',{k:'n',n:'n',v:'&String',fr:'u'});f.ar.push(['n','u','shr']);f.say('Rust looks <b>through</b> the & for you. In return, every name in the pattern becomes a <b>reference</b>. n is &String, not String.',{L:[2],ms:4300,m:{n:'g'}});
+  f.out='Ana';f.say('Nothing was moved out of user. n only points inside it.',{L:[2],ms:2500});
+  f.del('n');f.del('tmp');f.ar=[['u','t','own']];f.out='Ana\nSome("Ana")';f.say('So user is still whole. With <code>match user</code>, the String would have moved into n, and this line would not compile.',{L:[5],ms:4400,m:{u:'g'}});return f}
+
+function outl(){const f=R([['s','Stack','full']]);
+  f.put('s',{k:'r',n:'r',v:'(empty)',c:'gone'});f.say('r is declared, but has no value yet.',{L:[0],ms:1800});
+  f.put('s',{k:'x',n:'x',v:'5'});f.bars=[{n:'x',a:2,z:2,c:'g'}];f.say('x is born inside the inner block. The bar beside the code shows <b>how long x lives</b>.',{L:[2],ms:3000});
+  f.set('r',{v:'&x',c:''});f.ar=[['r','x','shr']];f.bars=[{n:'x',a:2,z:3,c:'g'},{n:'&',a:3,z:3,c:'b'}];f.say('r borrows x. A second bar starts, for <b>how long the borrow is needed</b>.',{L:[3],ms:2900});
+  f.set('x',{c:'freed',v:'5'});f.ar=[['r','x','bad']];f.bars=[{n:'x',a:2,z:4,c:'g'},{n:'&',a:3,z:4,c:'b'}];f.say('The block ends, so <b>x is dropped</b>. r is now pointing at nothing.',{L:[4],ms:2800,m:{x:'r'}});
+  f.bars=[{n:'x',a:2,z:4,c:'g'},{n:'&',a:3,z:5,c:'r'}];f.say('Line 6 still needs the borrow. <b>Its bar is longer than x\'s bar</b>, and that is the whole error.',{L:[5],ms:5000,m:{r:'r'},err:'error[E0597]: `x` does not live long enough'});return f}
+function tick(){const f=R([['s','Variables'],['q','The promise in the signature']]);
+  f.put('q',{k:'sig',v:"result lives as long as BOTH x and y"});f.say("<code>'a</code> is a label shared by both inputs and the output. It says: the result may point into <b>either one</b>.",{L:[0,1],ms:4000,m:{sig:'y'}});
+  f.put('s',{k:'a',n:'a',v:'"long"'});f.bars=[{n:'a',a:5,z:11,c:'g'}];f.say('a lives until the very end.',{L:[5],ms:1800});
+  f.put('s',{k:'b',n:'b',v:'"hi"'});f.bars.push({n:'b',a:8,z:10,c:'g'});f.say('b lives only inside the block.',{L:[8],ms:1900});
+  f.put('s',{k:'r',n:'r',v:"&'a str"});f.ar=[['r','a','shr'],['r','b','shr']];f.bars.push({n:'r',a:9,z:10,c:'b'});f.say("Which one did pick return? The compiler <b>reads only the signature</b>, not the body. So it must assume r could be either.",{L:[9],ms:4500});
+  f.say("That makes 'a the time when <b>both</b> are alive: b's short bar.",{L:[9],ms:3000,m:{b:'y'}});
+  f.set('b',{c:'freed'});f.ar=[['r','a','shr'],['r','b','bad']];f.bars[2]={n:'r',a:9,z:11,c:'r'};f.say("r is used after b is gone. The longer text happened to be in a, so it would have worked this time, but the signature does not promise that.",{L:[11],ms:5400,m:{r:'r'},err:'error[E0597]: `b` does not live long enough'});return f}
+
+const C=[
+{id:'ownership',t:'Ownership and borrowing',p:'Every value has one owner. When the owner goes away, the value is freed. Everything else in this guide follows from that.',l:[
+{id:'move',title:'Moving a value',q:'Why can\'t I use a after giving it to b?',bad:1,code:'let a = String::from("hi");\nlet b = a;\nprintln!("{a}");',go:mv,note:`<p>In Python, <code>b = a</code> puts a second label on the same object. In Rust, it hands over the only label.</p>`,alt:[['Fix it by borrowing','let a = String::from("hi");\nlet b = &a;\nprintln!("{a} {b}");','hi hi','<p>Use this when b only needs to look. It is nearly always the right first choice.</p>']]},
+{id:'copy',title:'Copy and clone',q:'Why do numbers not move?',code:'let x = 5;\nlet y = x;\nlet a = String::from("hi");\nlet b = a.clone();\nprintln!("{x} {y} {a} {b}");',go:cp,note:`<p>Numbers, <code>bool</code>, <code>char</code> and shared references are <code>Copy</code>: duplicating their bits is complete and safe. Anything that owns heap memory is not.</p><p><code>&mut T</code> is not <code>Copy</code> either, because a copy would give you two exclusive references.</p><p>Adding <code>.clone()</code> only to silence an error usually hides a better question: who should own this?</p>`},
+{id:'borrow',title:'Shared, then exclusive',q:'When does a borrow end?',code:"let mut s = String::from(\"hi\");\nlet r1 = &s;\nlet r2 = &s;\nprintln!(\"{r1} {r2}\");\nlet w = &mut s;\nw.push('!');\nprintln!(\"{w}\");",go:nll,note:`<p>Read <code>&mut</code> as <b>"exclusive"</b>, not "mutable". While it is alive, it is the only way to reach the value. Being allowed to change things is the reward for being alone.</p><p>Try it in your head: move the first <code>println!</code> to the last line. Now r1 and r2 are still needed while w exists, and it no longer compiles.</p>`},
+{id:'conflict',title:'Holding a reference while the Vec changes',q:'What is the borrow checker protecting me from?',bad:1,code:'let mut v = vec![1, 2, 3];\nlet first = &v[0];\nv.push(4);\nprintln!("{first}");',go:conf,note:`<p>This is a real bug in languages that allow it. It would even work most of the time, whenever the buffer had spare room, which makes it hard to find.</p>`,alt:[['Fix it by copying the value out','let mut v = vec![1, 2, 3];\nlet first = v[0];\nv.push(4);\nprintln!("{first} {v:?}");','1 [1, 2, 3, 4]','<p>Without the <code>&</code>, first is its own number, and the borrow ends on that line. You could also push first and borrow afterwards.</p>']]}]},
+{id:'memory',t:'Stack and heap',p:'The stack holds small values of a known size, one for each variable. The heap holds data that can grow or must live elsewhere. A pointer connects the two.',l:[
+{id:'stack-heap',title:'Where String, Box and & live',q:'Is it a pointer on the stack?',code:'let n = 7;\nlet s = String::from("hey");\nlet b = Box::new(9);\nlet r = &s;\nprintln!("{n} {s} {b} {r}");',go:mem,note:`<p><code>Vec</code> looks just like String: pointer, length, capacity. <code>Rc</code> and <code>Arc</code> are single pointers like Box, with a counter stored next to the value on the heap. <code>&self</code> is only <code>&</code> applied to your own type, so it is a pointer too.</p><p><code>&str</code> is a little wider: a pointer and a length. That is how it can view part of a String.</p>`},
+{id:'two-hops',title:'&mut Vec: two hops',q:'What does r.push(3) actually change?',code:'let mut v = vec![1, 2];\nlet r = &mut v;\nr.push(3);\nprintln!("{v:?}");',go:hops,note:`<p>Compare the types you might ask for in a function:</p><ul><li><code>&mut Vec&lt;i32&gt;</code> can change the numbers <b>and</b> the handle, so it can push and remove.</li><li><code>&mut [i32]</code> points straight at the numbers. It can change them, but never add one.</li><li><code>&[i32]</code> can only read. Prefer it to <code>&Vec&lt;i32&gt;</code>, because it accepts arrays and slices as well.</li></ul>`}]},
+{id:'closures',t:'Closures and iterators',p:'An iterator hands out one item at a time, and only when asked. A closure is a small function that waits to be given one.',l:[
+{id:'closure-x',title:'What is x in |x|?',q:'How does the closure know what x is?',code:'let nums = vec![1, 2, 3];\nlet big: Vec<i32> = nums\n    .iter()\n    .map(|x| x * 10)\n    .collect();\nprintln!("{big:?}");',go:clos,note:`<p><code>|x|</code> is a parameter list, exactly like <code>(x)</code> in a normal function. You choose the name, so <code>|r|</code>, <code>|record|</code> and <code>|x|</code> all mean the same thing.</p><p><b>Where the type comes from:</b> read the chain from the top. <code>nums</code> is <code>Vec&lt;i32&gt;</code>, so <code>.iter()</code> gives <code>&i32</code>, so x is <code>&i32</code>. The whole of <code>|x| x * 10</code> is the closure, both pipes and body.</p>`,alt:[['The same thing with an ordinary function','fn times_ten(x: &i32) -> i32 {\n    x * 10\n}\n\nlet nums = vec![1, 2, 3];\nlet big: Vec<i32> = nums\n    .iter()\n    .map(times_ten)\n    .collect();\nprintln!("{big:?}");','[10, 20, 30]','<p>Here you pass the function without calling it. No parentheses. A closure is the same idea without a name.</p>']]},
+{id:'iter-into',title:'iter() vs into_iter()',q:'Why is my Vec gone after the loop?',code:'let v = vec!["a".to_string(),\n             "b".to_string()];\nfor s in v.iter() {\n    print!("{s} ");\n}\nfor s in v {\n    print!("{s} ");\n}',go:iters,note:`<ul><li><code>v.iter()</code> or <code>for s in &v</code> gives <code>&T</code>. You look, v stays.</li><li><code>v.iter_mut()</code> or <code>for s in &mut v</code> gives <code>&mut T</code>. You edit in place, v stays.</li><li><code>v.into_iter()</code> or <code>for s in v</code> gives <code>T</code>. You take each item, v is used up.</li></ul><p><b>The confusing case:</b> if v is already a reference, such as a <code>&Vec&lt;String&gt;</code> parameter, <code>v.into_iter()</code> gives you <code>&String</code>. You cannot take items out of something you only borrowed.</p>`},
+{id:'capture',title:'What move does to a closure',q:'Why did my variable disappear?',bad:1,code:'let name = String::from("Ana");\nlet hi = move || {\n    println!("hi {name}");\n};\nhi();\nprintln!("{name}");',go:capt,note:`<p>Without <code>move</code>, a closure takes as little as it can: a shared borrow if it only reads, an exclusive one if it changes something, and ownership only if the body uses the value up.</p><p><code>move</code> forces it to take ownership. You need that when the closure will <b>outlive the current function</b>, as with <code>thread::spawn</code>, because a borrow of a local variable would not last long enough.</p>`,alt:[['Fix it by leaving out move','let name = String::from("Ana");\nlet hi = || {\n    println!("hi {name}");\n};\nhi();\nprintln!("{name}");','hi Ana\nAna','<p>The closure now only borrows name, which is all that printing needs.</p>']]}]},
+{id:'patterns',t:'References in patterns',p:'Now put the model to work on the two cases that come up most: the double & in filter, and patterns that have no & at all.',l:[
+{id:'double-ref',title:'Why |&&n| has two &',q:'Where do both of them come from?',code:'let v = vec![1, 2, 3];\nlet big: Vec<&i32> = v\n    .iter()\n    .filter(|&&n| n > 2)\n    .collect();\nprintln!("{big:?}");',go:peel,note:`<p>One & comes from <code>iter()</code>, and one from <code>filter</code>, which lends you each item so that it can still pass it on afterwards. <code>map</code> gives the item away, so there you only see one.</p><p>These all do the same thing. Pick the one you find easiest to read:</p><ul><li><code>.filter(|&&n| n > 2)</code> peels both in the pattern.</li><li><code>.filter(|&n| *n > 2)</code> peels one, then follows one.</li><li><code>.filter(|n| **n > 2)</code> follows both in the body.</li></ul>`},
+{id:'match-ref',title:'Matching on a reference',q:'Why does Some(n) work on &user?',code:'let user = Some(String::from("Ana"));\nmatch &user {\n    Some(n) => println!("{n}"),\n    None => println!("nobody"),\n}\nprintln!("{user:?}");',go:ergo,note:`<p>This is called match ergonomics, and it is also why <code>match self</code> works in a method that takes <code>&self</code>: self is <b>already</b> a reference there, so writing <code>&self</code> again would add a second one.</p><p>When a type in a match arm surprises you, check whether the thing being matched is a reference. If it is, all the names inside are too.</p>`}]},
+{id:'lifetimes',t:'Lifetimes',p:'A lifetime is a stretch of code during which a borrow must stay valid. Lifetimes describe how long things already live. They never make anything live longer.',l:[
+{id:'outlives',title:'A borrow that outlasts its owner',q:'What does "does not live long enough" mean?',bad:1,code:'let r;\n{\n    let x = 5;\n    r = &x;\n}\nprintln!("{r}");',go:outl,note:`<p>Draw the two bars whenever you see this error. One is how long the owner lives, and the other runs from the borrow to its last use. <b>The second has to fit inside the first.</b></p><p>There are only two fixes: make the owner live longer by declaring it further out, or stop borrowing and take the value.</p>`,alt:[['Fix it by moving the owner outwards','let x = 5;\nlet r;\n{\n    r = &x;\n}\nprintln!("{r}");','5','']]},
+{id:'tick-a',title:"What 'a actually does",q:"Does 'a keep a value alive?",bad:1,code:"fn pick<'a>(x: &'a str, y: &'a str)\n    -> &'a str {\n    if x.len() > y.len() { x } else { y }\n}\n\nlet a = String::from(\"long\");\nlet r;\n{\n    let b = String::from(\"hi\");\n    r = pick(&a, &b);\n}\nprintln!(\"{r}\");",go:tick,note:`<p><b>No.</b> <code>'a</code> is a label and not an instruction. It tells the compiler which inputs the result might be pointing into, so that it can check the callers without reading the function body.</p><p>You have to write it when a function returns a reference and has more than one it could have come from. With one reference going in, or with <code>&self</code>, Rust fills it in for you.</p><p>The order in the type is always <code>&'a mut T</code>: the borrow, how long, what kind, of what.</p>`,alt:[["Fix it by saying which input is returned","fn first<'a>(x: &'a str, _y: &str)\n    -> &'a str {\n    x\n}\n\nlet a = String::from(\"long\");\nlet r;\n{\n    let b = String::from(\"hi\");\n    r = first(&a, &b);\n}\nprintln!(\"{r}\");","long","<p>If the result can only come from x, label only x. Now b is free to disappear.</p>"]]}]}];
+if(typeof module!=='undefined')module.exports={C};
+
+</script>
+<script>
+// self, errors and ?, traits and dyn, threads
+function selfs(){const f=R([['s','Stack'],['m','Inside the method']]);
+  f.put('s',{k:'c',n:'c',v:'Counter { n: 0 }'});f.say('c owns a Counter. <b>Self</b>, with a capital, is just another name for the type Counter.',{L:[7],ms:3000});
+  f.put('m',{k:'me',n:'self',v:'&mut c'});f.ar=[['me','c','exc']];f.say('<code>c.bump()</code> needs <code>&mut self</code>, so Rust lends c <b>exclusively</b>. Lowercase self is the value the method was called on.',{L:[3,8],ms:4000});
+  f.set('c',{v:'Counter { n: 1 }'});f.say('The method edits c through the borrow. Then the borrow ends.',{L:[3,8],m:{c:'g'},ms:2300});
+  f.set('me',{v:'&c'});f.ar=[['me','c','shr']];f.say('<code>c.get()</code> only needs <code>&self</code>, so this time it is a <b>shared</b> borrow. You wrote c.get() and Rust added the & for you.',{L:[2,9],ms:4000});
+  f.out='1';f.del('me');f.ar=[];f.say('c comes back untouched.',{L:[9],ms:1600,m:{c:'g'}});
+  f.set('c',{v:'moved',c:'gone'});f.put('m',{k:'own',n:'self',v:'Counter { n: 1 }',fr:'c'});f.say('<code>finish(self)</code> has <b>no &</b>. The whole Counter moves into the method.',{L:[4,10],ms:3300,m:{own:'y'}});
+  f.set('own',{c:'freed'});f.say('The method ends, so its self is dropped. c was used up.',{L:[4,10],ms:2500});
+  f.del('own');f.out='';f.say('So calling get afterwards is an ordinary <b>use after move</b>.',{L:[11],ms:4600,m:{c:'r'},err:'error[E0382]: borrow of moved value: `c`'});return f}
+function qres(){const f=R([['d','Inside double'],['c','The caller']]);
+  f.put('d',{k:'s',n:'s',v:'"21"'});f.say('Call double with "21".',{L:[7],ms:1600});
+  f.put('d',{k:'p',v:'Ok(21)',fr:'s'});f.say('parse might fail, so it returns a <b>Result</b>: a sealed box marked Ok or Err.',{L:[3],ms:2800,m:{p:'y'}});
+  f.del('p');f.put('d',{k:'n',n:'n',v:'21',fr:'p'});f.say('<b>?</b> looks at the mark. It is Ok, so it opens the box and hands you the plain <b>21</b>.',{L:[3],ms:3300,m:{n:'g'}});
+  f.put('c',{k:'r1',v:'Ok(42)',fr:'n'});f.out='Ok(42)';f.say('Carry on to the next line. The answer goes back into an Ok box, because the caller must check too.',{L:[4,7],ms:3200,m:{r1:'g'}});
+  f.del('n');f.put('d',{k:'s',n:'s',v:'"hi"'});f.say('Now with "hi".',{L:[8],ms:1400});
+  f.put('d',{k:'p',v:'Err(bad digit)',fr:'s'});f.say('This time the box is marked <b>Err</b>.',{L:[3],ms:2100,m:{p:'r'}});
+  f.del('p');f.put('c',{k:'r2',v:'Err(bad digit)',fr:'p'});f.say('? does not open it. It <b>returns from double right now</b> and hands the Err to the caller.',{L:[3],ms:3600,m:{r2:'r'}});
+  f.del('s');f.out='Ok(42)\nErr(ParseIntError { kind: InvalidDigit })';f.say('Line 5 never ran. That is all ? does: <b>unwrap, or leave early</b>.',{L:[8],ms:3900});return f}
+function qopt(){const f=R([['d','Inside initial'],['c','The caller']]);
+  f.put('d',{k:'s',n:'s',v:'"ana"'});f.say('Call initial with "ana".',{L:[6],ms:1500});
+  f.put('d',{k:'p',v:"Some('a')",fr:'s'});f.say('next() returns an <b>Option</b>, because the text could be empty.',{L:[2],ms:2300,m:{p:'y'}});
+  f.del('p');f.put('d',{k:'n',n:'c',v:"'a'",fr:'p'});f.say('? opens the Some. c is a plain char.',{L:[2],ms:2100,m:{n:'g'}});
+  f.put('c',{k:'r1',v:"Some('A')",fr:'n'});f.out="Some('A')";f.say('Make it a capital, and wrap it in Some again.',{L:[3,6],ms:2300,m:{r1:'g'}});
+  f.del('n');f.put('d',{k:'s',n:'s',v:'""'});f.say('Now an empty text.',{L:[7],ms:1400});
+  f.put('d',{k:'p',v:'None'});f.say('There is no first letter, so next() gives <b>None</b>.',{L:[2],ms:1900,m:{p:'r'}});
+  f.del('p');f.del('s');f.put('c',{k:'r2',v:'None',fr:'p'});f.out="Some('A')\nNone";f.say('? returns None from the function at once. Same rule as before: <b>unwrap, or leave early</b>.',{L:[2,7],ms:3900,m:{r2:'r'}});return f}
+function qunit(){const f=R([['d','Inside load'],['c','What load may return']]);
+  f.put('c',{k:'t',v:'()  nothing'});f.say('load has no arrow in its signature, so it returns <b>()</b>, which means nothing at all.',{L:[0],ms:2900,m:{t:'y'}});
+  f.put('d',{k:'p',v:'Ok(5) or Err(..)'});f.say('parse gives back a Result, and ? must be ready for either case.',{L:[1],ms:2500});
+  f.say('For Ok, there is no problem. But for Err, ? wants to <b>return the error from load</b>.',{L:[1],ms:3000,m:{p:'y'}});
+  f.ar=[['p','t','bad']];f.say('An error does not fit into (). It would not matter that "5" is fine. The <b>types</b> have to work for every case.',{L:[1],ms:5200,m:{t:'r',p:'r'},err:'error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)'});return f}
+
+function bound(){const f=R([['t','Types'],['d','talk<T: Speak>'],['r','Allowed in','full']]);
+  f.put('t',{k:'dog',n:'Dog',v:'can speak'});f.put('t',{k:'rock',n:'Rock',v:'can nothing'});f.say('Two types. Only Dog has an <code>impl Speak</code>.',{L:[1,2,3,4,5],ms:2600,m:{dog:'g'}});
+  f.put('d',{k:'sign',v:'any T, if it can speak'});f.say('<b>T</b> is a blank that the caller fills in. <b>: Speak</b> is the entry condition. That is all a trait bound is.',{L:[6],ms:3900,m:{sign:'y'}});
+  f.say('Why have it? The body calls <code>t.speak()</code>. Without the bound, Rust could not know that every T has that method.',{L:[6],ms:3700,m:{sign:'y'}});
+  f.put('r',{k:'in',n:'T =',v:'Dog',fr:'dog'});f.say('talk(Dog): T is now Dog. Does Dog implement Speak? <b>Yes, come in.</b>',{L:[8],ms:2600,m:{in:'g',dog:'g'}});
+  f.say('talk(Rock): does Rock implement Speak? <b>No.</b> The check happens at the door, while compiling, and not inside the function.',{L:[9],ms:5200,m:{rock:'r',sign:'r'},err:'error[E0277]: the trait bound `Rock: Speak` is not satisfied'});return f}
+function mono(){const f=R([['w','You wrote'],['b','The program contains']]);
+  f.put('w',{k:'g',v:'fn talk<T>(t: T)'});f.say('One generic function. On its own, it is only a <b>template</b>.',{L:[9],ms:2400,m:{g:'y'}});
+  f.put('b',{k:'d',v:'talk for Dog',fr:'g'});f.say('You call it with a Dog, so the compiler <b>stamps out a copy</b> with Dog filled in.',{L:[11],ms:2900,m:{d:'g'}});
+  f.put('b',{k:'c',v:'talk for Cat',fr:'g'});f.say('A Cat needs a second copy.',{L:[12],ms:1900,m:{c:'g'}});
+  f.out='woof';f.say('When it runs, talk(Dog) goes <b>straight</b> to the Dog copy. There is nothing to look up.',{L:[11],ms:2900,m:{d:'g'}});
+  f.out='woof\nmeow';f.say('Fast to run, but every new type adds code, and <b>T must be known while compiling</b>.',{L:[12],ms:4000,m:{c:'g'}});return f}
+function dynl(){const f=R([['p','pets'],['h','Heap: the animals'],['t','Method tables','full']]);
+  f.put('t',{k:'td',n:'Dog',v:'speak → woof'});f.put('t',{k:'tc',n:'Cat',v:'speak → meow'});f.say('A Vec needs items of one type, but Dog and Cat are different. <b>dyn Speak</b> means "something that can speak, I will not say what".',{L:[9],ms:4500});
+  f.put('h',{k:'dog',v:'Dog'});f.put('p',{k:'a',cells:['table','data']});f.ar=[['a.1','dog','own'],['a.0','td','shr']];f.say('Each box is <b>two pointers</b>. One goes to the animal, and one to a table of its methods.',{L:[10],ms:3600,m:{a:'y'}});
+  f.put('h',{k:'cat',v:'Cat'});f.put('p',{k:'b',cells:['table','data']});f.ar.push(['b.1','cat','own'],['b.0','tc','shr']);f.say('The Cat box looks <b>exactly the same from outside</b>. That is why both fit in one Vec.',{L:[11],ms:3200,m:{b:'y'}});
+  f.out='woof';f.say('p.speak() follows the table pointer, finds speak in the Dog table, and calls it.',{L:[13],ms:3200,m:{'a.0':'g',td:'g'}});
+  f.out='woof\nmeow';f.say('Same line of code, other table. The choice is made <b>while the program runs</b>.',{L:[13],ms:3900,m:{'b.0':'g',tc:'g'}});return f}
+
+function spawn(){const f=R([['m','main'],['t','The new thread']]);
+  f.put('m',{k:'n',n:'name',v:'"Ana"'});f.say('name belongs to main.',{L:[1],ms:1600});
+  f.put('t',{k:'c',n:'closure',v:'&name'});f.ar=[['c','n','shr']];f.say('The closure only reads name, so it takes the least it can: a <b>borrow</b>.',{L:[2,3,4],ms:3000});
+  f.say('But a new thread runs on its own clock. Nothing guarantees that it finishes before main does.',{L:[2],ms:3300});
+  f.set('n',{c:'freed'});f.ar=[['c','n','bad']];f.say('If main ended first, name would be freed while the thread was still reading it.',{L:[2],ms:3500});
+  f.set('n',{c:''});f.ar=[['c','n','shr']];f.say("Yes, you call join on line 6. But spawn's signature asks for a closure that can live <b>forever</b> (<code>'static</code>), and the compiler checks only that.",{L:[2],ms:5600,m:{c:'r'},err:'error[E0373]: closure may outlive the current function, but it borrows `name`, which is owned by the current function'});return f}
+function arc(){const f=R([['m','main'],['h','Heap, shared'],['a','Thread 1'],['b','Thread 2']]);
+  f.put('h',{k:'cnt',n:'owners',v:'1'});f.put('h',{k:'mx',n:'Mutex',v:'0'});f.put('m',{k:'t',n:'total',v:'Arc'});f.ar=[['t','mx','own']];f.say('<b>Mutex</b> guards a number. <b>Arc</b> lets it have several owners, and counts them.',{L:[2],ms:3200});
+  f.put('a',{k:'t1',n:'t',v:'Arc',fr:'t'});f.set('cnt',{v:'2'});f.ar.push(['t1','mx','own']);f.say('Arc::clone does <b>not</b> copy the number. It makes one more pointer, and the count goes up.',{L:[5,6],ms:3400,m:{cnt:'y',t1:'g'}});
+  f.put('b',{k:'t2',n:'t',v:'Arc',fr:'t'});f.set('cnt',{v:'3'});f.ar.push(['t2','mx','own']);f.say('The same for the second thread. Three owners, one number.',{L:[5,6],ms:2300,m:{cnt:'y',t2:'g'}});
+  f.set('mx',{v:'0  (locked by 1)'});f.set('t1',{v:'has the lock'});f.set('t2',{v:'waiting…'});f.say('Thread 1 calls <code>lock()</code> first. Thread 2 asks as well, and has to <b>wait</b>.',{L:[7],ms:3200,m:{t1:'g',t2:'r',mx:'y'}});
+  f.set('mx',{v:'1'});f.set('t1',{v:'done'});f.say('Thread 1 adds 1. The lock opens by itself at the end of the line, when the guard is dropped.',{L:[7],ms:3300,m:{mx:'g'}});
+  f.set('mx',{v:'3'});f.set('t2',{v:'done'});f.say('Now it is thread 2\'s turn. It adds 2.',{L:[7],ms:2100,m:{mx:'g',t2:'g'}});
+  f.set('t1',{c:'gone'});f.set('t2',{c:'gone'});f.ar=[['t','mx','own']];f.set('cnt',{v:'1'});f.say('Both threads end and their Arcs are dropped. The count returns to 1. At 0, the number would be freed.',{L:[10],ms:3500,m:{cnt:'y'}});
+  f.out='3';f.say('Safe, because only one thread could touch the number at a time. The price is the waiting.',{L:[11],ms:3700});return f}
+function chan(){const f=R([['a','Thread 1'],['b','Thread 2'],['c','Channel','full row'],['m','main','full row']]);
+  f.put('m',{k:'rx',n:'rx',v:'listening'});f.say('A channel is a one-way pipe. Any number of senders (<b>tx</b>), and one receiver (<b>rx</b>).',{L:[2],ms:3000});
+  f.put('a',{k:'x1',n:'tx',v:'owns a sender'});f.put('b',{k:'x2',n:'tx',v:'owns a sender'});f.say('Each thread gets its own sender. They share <b>no data at all</b>.',{L:[3,4,5],ms:2600});
+  f.put('a',{k:'v1',v:'10'});f.put('b',{k:'v2',v:'20'});f.say('Each one works out its answer alone. No lock, and no waiting.',{L:[6],ms:2400,m:{v1:'y',v2:'y'}});
+  f.put('c',{k:'v1',v:'10'});f.set('x1',{c:'gone',v:'dropped'});f.say('<code>send</code> <b>moves</b> the value into the pipe. Thread 1 can no longer touch it.',{L:[6],ms:2900,m:{v1:'g'}});
+  f.put('c',{k:'v2',v:'20'});f.set('x2',{c:'gone',v:'dropped'});f.say('Thread 2 does the same. (They could just as well arrive in the other order.)',{L:[6],ms:2600,m:{v2:'g'}});
+  f.say('<code>drop(tx)</code> gives up main\'s own sender. The loop below ends only when <b>every</b> sender is gone, so without this line it would wait forever.',{L:[9],ms:4500});
+  f.put('m',{k:'v1',v:'10'});f.say('main takes the values out one by one, and owns each of them.',{L:[10],ms:2000,m:{v1:'g'}});
+  f.put('m',{k:'v2',v:'20'});f.say('10 + 20.',{L:[10],ms:1300,m:{v2:'g'}});
+  f.del('v1');f.del('v2');f.set('rx',{n:'total',v:'30'});f.out='30';f.say('At every moment, each number had exactly <b>one owner</b>. Ownership travelled instead of being shared.',{L:[11],ms:4000,m:{rx:'g'}});return f}
+
+const PETS='trait Speak { fn speak(&self); }\nstruct Dog;\nstruct Cat;\nimpl Speak for Dog {\n    fn speak(&self) { println!("woof") }\n}\nimpl Speak for Cat {\n    fn speak(&self) { println!("meow") }\n}\n';
+C.push(
+{id:'methods',t:'self and Self',p:'A method is an ordinary function whose first parameter is called self. The only thing to notice is how it takes self, because that is the whole difference between looking, changing and using up.',l:[
+{id:'self',title:'&self, &mut self and self',q:'Why can\'t I use c after calling finish?',bad:1,code:'struct Counter { n: u32 }\nimpl Counter {\n    fn get(&self) -> u32 { self.n }\n    fn bump(&mut self) { self.n += 1; }\n    fn finish(self) -> u32 { self.n }\n}\n\nlet mut c = Counter { n: 0 };\nc.bump();\nprintln!("{}", c.get());\nprintln!("{}", c.finish());\nprintln!("{}", c.get());',go:selfs,note:`<p>They are short forms. Written out in full:</p><ul><li><code>&self</code> is <code>self: &Self</code>. It looks.</li><li><code>&mut self</code> is <code>self: &mut Self</code>. It changes.</li><li><code>self</code> is <code>self: Self</code>. It takes over.</li></ul><p><code>Self</code> with a capital is the <b>type</b>, here Counter. <code>self</code> in lowercase is the <b>value</b>.</p><p>A function in an <code>impl</code> with no self at all, such as <code>fn new() -> Self</code>, belongs to the type. Call it with <code>Counter::new()</code>. Use <code>::</code> after a type and <code>.</code> after a value.</p>`,alt:[['Fix it by using c up last','struct Counter { n: u32 }\nimpl Counter {\n    fn get(&self) -> u32 { self.n }\n    fn finish(self) -> u32 { self.n }\n}\n\nlet c = Counter { n: 1 };\nprintln!("{}", c.get());\nprintln!("{}", c.finish());','1\n1','<p>Taking <code>self</code> is a promise in the signature: after this, you are finished with it. Builders and <code>into_…</code> methods use it on purpose.</p>']]}]},
+{id:'errors',t:'Errors and the ? operator',p:'Rust has no exceptions. A function that can fail returns a box marked Ok or Err, or Some or None. The ? operator opens the box if it is good news, and passes it up if it is bad.',l:[
+{id:'question-result',title:'? on a Result',q:'What happens at the question mark?',code:'use std::num::ParseIntError;\nfn double(s: &str)\n    -> Result<i32, ParseIntError> {\n    let n = s.parse::<i32>()?;\n    Ok(n * 2)\n}\n\nprintln!("{:?}", double("21"));\nprintln!("{:?}", double("hi"));',go:qres,note:`<p>Written out, <code>let n = x?;</code> is nearly this:</p><pre class="src alt">let n = match x {
+    Ok(v) =&gt; v,
+    Err(e) =&gt; return Err(e.into()),
+};</pre><p>The <code>.into()</code> is important. It lets ? <b>convert</b> one error type into another, which is why a function returning <code>Box&lt;dyn Error&gt;</code> can use ? on many kinds of errors.</p>`},
+{id:'question-option',title:'? on an Option',q:'Does ? work without an error?',code:'fn initial(s: &str)\n    -> Option<char> {\n    let c = s.chars().next()?;\n    Some(c.to_ascii_uppercase())\n}\n\nprintln!("{:?}", initial("ana"));\nprintln!("{:?}", initial(""));',go:qopt,note:`<p>The two kinds do not mix. In a function that returns <code>Option</code>, use ? only on Options. In one that returns <code>Result</code>, use it only on Results.</p><p>To cross over: <code>opt.ok_or("missing")?</code> turns None into an Err, and <code>res.ok()?</code> turns any Err into None.</p>`},
+{id:'question-unit',title:'Why ? fails in main or a test',q:'Why does the compiler reject a perfectly good ?',bad:1,code:'fn load() {\n    let n: i32 = "5".parse()?;\n    println!("{n}");\n}\n\nload();',go:qunit,note:`<p><code>fn main()</code> and <code>#[test] fn …()</code> return nothing by default, so they fail in the same way. The fix below works for both: give them a return type, and end with <code>Ok(())</code>.</p><p><b>Which error type?</b> In an application, <code>Box&lt;dyn Error&gt;</code> is fine, because you will mostly print it. In a library, make your own enum, so that callers can react to each case.</p>`,alt:[['Fix it with a return type','use std::error::Error;\nfn load() -> Result<(), Box<dyn Error>> {\n    let n: i32 = "5".parse()?;\n    println!("{n}");\n    Ok(())\n}\n\nload().unwrap();','5','']]}]},
+{id:'traits',t:'Traits, generics and dyn',p:'A trait is a list of things a type can do. Generics and dyn are two ways to write code for "anything that can do this". They differ in when the actual type is decided.',l:[
+{id:'bound',title:'What a trait bound does',q:'What does T: Speak mean?',bad:1,code:'trait Speak { fn speak(&self); }\nstruct Dog;\nstruct Rock;\nimpl Speak for Dog {\n    fn speak(&self) { println!("woof") }\n}\nfn talk<T: Speak>(t: T) { t.speak(); }\n\ntalk(Dog);\ntalk(Rock);',go:bound,note:`<p><b>How to read</b> <code>R: Read</code>. It is a trait bound, in three pieces: <code>R</code> is the name of a type the caller will choose, <code>:</code> means "must implement", and <code>Read</code> is the trait. A file fits, and so does a slice of bytes in a test.</p><p>These three say the same thing:</p><ul><li><code>fn talk&lt;T: Speak&gt;(t: T)</code></li><li><code>fn talk&lt;T&gt;(t: T) where T: Speak</code>, which is easier to read with many bounds</li><li><code>fn talk(t: impl Speak)</code>, the short form</li></ul>`,alt:[['Fix it by teaching Rock to speak','trait Speak { fn speak(&self); }\nstruct Rock;\nimpl Speak for Rock {\n    fn speak(&self) { println!("...") }\n}\nfn talk<T: Speak>(t: T) { t.speak(); }\n\ntalk(Rock);','...','']]},
+{id:'generic',title:'Generics: one copy per type',q:'What happens to T when I compile?',code:PETS+'fn talk<T: Speak>(t: T) { t.speak(); }\n\ntalk(Dog);\ntalk(Cat);',go:mono,note:`<p>This is called monomorphization, and it is why generics cost nothing while running. The cost shows up in compile time and program size.</p><p>One T means one type <b>per call</b>. <code>fn pair&lt;T&gt;(a: T, b: T)</code> cannot take a Dog and a Cat together.</p>`},
+{id:'dyn',title:'dyn: decide while running',q:'How can one Vec hold a Dog and a Cat?',code:PETS+'let pets: Vec<Box<dyn Speak>> = vec![\n    Box::new(Dog),\n    Box::new(Cat),\n];\nfor p in &pets { p.speak(); }',go:dynl,note:`<p><b>Which one should I use?</b></p><ul><li><b>Generic or impl Trait:</b> your default. The type is known, and you want speed.</li><li><b>Box&lt;dyn Trait&gt;:</b> you need different types in one list, or the type is chosen while running, such as from a config file.</li><li><b>enum:</b> you know every possible type in advance. Often simpler than dyn.</li></ul><p>dyn needs a pointer like Box or & because a Dog and a Cat can have different sizes, and the Vec needs slots that are all the same.</p>`}]},
+{id:'threads',t:'Threads and shared state',p:'The ownership rules do not change with threads. They only become stricter, because another thread may still be running after yours has moved on.',l:[
+{id:'spawn',title:'Why a thread needs move',q:'What does "closure may outlive the current function" mean?',bad:1,code:'use std::thread;\nlet name = String::from("Ana");\nlet h = thread::spawn(|| {\n    println!("hi {name}");\n});\nh.join().unwrap();',go:spawn,note:`<p><code>'static</code> does not mean that the value lives forever. It means it <b>could</b>, because it does not borrow from anything that might disappear. An owned String qualifies. A reference to a local variable does not.</p>`,alt:[['Fix it by giving name to the thread','use std::thread;\nlet name = String::from("Ana");\nlet h = thread::spawn(move || {\n    println!("hi {name}");\n});\nh.join().unwrap();','hi Ana',''],['Or borrow safely with a scope','use std::thread;\nlet name = String::from("Ana");\nthread::scope(|s| {\n    s.spawn(|| println!("hi {name}"));\n});\nprintln!("still here: {name}");','hi Ana\nstill here: Ana','<p>A scope waits for all its threads before moving on, so the compiler can be sure that the borrow is safe.</p>']]},
+{id:'arc-mutex',title:'Arc<Mutex>: sharing one value',q:'How can two threads change the same number?',code:'use std::sync::{Arc, Mutex};\nuse std::thread;\nlet total = Arc::new(Mutex::new(0));\nlet mut hs = vec![];\nfor i in 1..=2 {\n    let t = Arc::clone(&total);\n    hs.push(thread::spawn(move || {\n        *t.lock().unwrap() += i;\n    }));\n}\nfor h in hs { h.join().unwrap(); }\nprintln!("{}", total.lock().unwrap());',go:arc,note:`<p>The two parts solve different problems. <b>Arc</b> answers "who frees it?" when there are several owners. <b>Mutex</b> answers "who may change it right now?". Arc on its own only lets you read.</p><p><code>lock()</code> returns a guard. The lock is held for as long as the guard lives, so keep that time short. Two threads that each wait for the other's lock will wait forever.</p>`},
+{id:'channel',title:'Channels: passing ownership instead',q:'Can I avoid sharing completely?',code:'use std::sync::mpsc;\nuse std::thread;\nlet (tx, rx) = mpsc::channel();\nfor i in 1..=2 {\n    let tx = tx.clone();\n    thread::spawn(move || {\n        tx.send(i * 10).unwrap();\n    });\n}\ndrop(tx);\nlet total: i32 = rx.iter().sum();\nprintln!("{total}");',go:chan,note:`<p><b>Arc&lt;Mutex&gt; or a channel?</b> This is what that advice about "do not share, pass messages" was getting at:</p><ul><li><b>Nothing but a result to hand back?</b> Return it from the closure and read it with <code>join()</code>. That is the simplest of all.</li><li><b>Work or results that flow from one place to another?</b> A channel.</li><li><b>One thing that everybody must see up to date</b>, such as a cache? Arc&lt;Mutex&gt;.</li><li><b>Everyone only reads?</b> Plain Arc, or a scope with borrows.</li></ul><p>It is a good default, not a law. A Mutex is the right tool when the state really is shared.</p>`}]});
+if(typeof module!=='undefined')module.exports={C};
+
+</script>
+<script>
+// Expressions vs patterns, and the packing slip. In gcode, ⟦X…⟧ marks expression grammar and ⟦P…⟧ pattern grammar.
+const G=g=>({gcode:g,code:g.replace(/⟦[PX]|⟧/g,'')});
+function mirror(){const f=R([['x','Expression side: build'],['p','Pattern side: describe'],['r','What you end up with','full']]);
+  f.put('x',{k:'v',v:'10'});f.say('Read it from right to left, the way it happens. First there is a plain <b>10</b>.',{L:[0],ms:2400});
+  f.set('v',{w:['&']});f.say('On the right you are <b>building</b>. Here & is an action: it makes a reference to the 10. One layer <b>added</b>.',{L:[0],ms:3500,m:{'v~0':'y'}});
+  f.put('p',{k:'q',w:['&'],v:'___'});f.say('On the left you are <b>describing</b>. &n is a picture: "what arrives looks like a reference to something". The blank is called n.',{L:[0],ms:4300,m:{q:'y'}});
+  f.say('Rust lays the picture over the value. The & in the picture lines up with the & that was built.',{L:[0],ms:3100,m:{'v~0':'g','q~0':'g'}});
+  f.put('r',{k:'n',n:'n',v:'10',fr:'v'});f.say('Whatever sits in the blank becomes <b>n</b>. The layer is accounted for by the picture, so n is a plain 10.',{L:[0],ms:3500,m:{n:'g'}});
+  f.out='10';f.say('It looks as if both & signs vanished. In fact one <b>made</b> the reference, and the other only <b>described</b> it.',{L:[1],ms:4200});return f}
+function family(){const f=R([['x','Built on the right'],['p','Picture on the left'],['r','Names you get','full row']]);
+  const go=(L,b,p,rs,cap,ms)=>{f.put('x',{k:'x',cells:b});f.put('p',{k:'p',cells:p});rs.forEach(r=>f.put('r',{k:r[0],n:r[0],v:r[1]}));const m={};b.forEach((_,i)=>{m['x.'+i]=m['p.'+i]=i?'g':'y'});rs.forEach(r=>m[r[0]]='g');f.say(cap,{L,ms,m})};
+  go([1],['Ref','10'],['Ref','a'],[['a','10']],'A wrapper with a <b>name</b>. Nobody asks why Ref "gets peeled". It is obviously a box, and a is what is inside.',4200);
+  go([2],['&','10'],['&','b'],[['b','10']],'<b>Exactly the same move.</b> The only difference is that this wrapper is spelled with a symbol and not with letters.',4000);
+  go([3],['( , )','1','2'],['( , )','c','d'],[['c','1'],['d','2']],'A tuple is a wrapper with two places in it, so the picture has two blanks.',3300);
+  f.out='10 10 1 2';f.del('x');f.del('p');f.say('One rule for all of them: <b>the shape that builds a value is also the shape that opens it</b>.',{L:[4],ms:3900});return f}
+function where(){const f=R([['s','Must always fit','row'],['m','May fail to fit','row']]);
+  const S=[[0,'fn parameter','s','A parameter list is a list of <b>patterns</b>. Even here, (a, b) takes the tuple apart.'],[4,'let','s','The part between <code>let</code> and <code>=</code>. It has to fit, because there is nowhere to go if it does not.'],[6,'let … else','m','This one may fail. The else block is the way out.'],[7,'if let','m','If it does not fit, the block is skipped.'],[10,'for','s','Every item has to fit.'],[12,'while let','m','When it stops fitting, the loop ends.'],[15,'closure |…|','s','Between the pipes is pattern grammar too. This is the one people miss.'],[17,'match arm','m','An arm may fail, because the next arm gets a turn.']];
+  f.say('Pattern grammar is allowed in <b>only eight places</b>. Everything else in Rust is an expression. Here they all are in one program.',{L:[],ms:3700});
+  S.forEach(([l,n,z,c],i)=>{f.put(z,{k:'i'+i,v:n});f.say(c,{L:l===17?[17,18]:[l],ms:i<2||i>5?3300:2300,m:{['i'+i]:z==='s'?'g':'y'}})});
+  f.out='1 2\n4\n5 6 7\nthree';f.say('Not in one of these eight? Then you are <b>building</b>, and & adds a reference.',{L:[],ms:4000});return f}
+function closb(){const f=R([['c','The closure'],['a','The argument'],['r','Inside the body','full row']]);
+  f.put('c',{k:'f',cells:['|(a, b)|','a + b']});f.say('The whole thing is an <b>expression</b>: a value that you can store in f.',{L:[0],ms:2600,m:{f:'y'}});
+  f.say('But the part between the pipes is a <b>pattern</b>. So one short line uses both grammars.',{L:[0],ms:3000,m:{'f.0':'g'}});
+  f.put('a',{k:'t',cells:['( , )','1','2']});f.say('Calling f builds a tuple. The argument plays the part of the right side of a <code>let</code>.',{L:[1],ms:3200,m:{t:'y'}});
+  f.put('r',{k:'a',n:'a',v:'1',fr:'t.1'});f.put('r',{k:'b',n:'b',v:'2',fr:'t.2'});f.say('It is as if you had written <code>let (a, b) = (1, 2);</code>. The two blanks are filled.',{L:[1],ms:3200,m:{'f.0':'g','t.1':'g','t.2':'g',a:'g',b:'g'}});
+  f.put('r',{k:'s',v:'a + b = 3'});f.out='3';f.say('Past the second pipe you are back to building, and the body works out its answer.',{L:[1],ms:3500,m:{'f.1':'g',s:'g'}});return f}
+
+function blanks(){const f=R([['p','The picture you drew'],['v','What arrived'],['s','Fixed: must be there','row'],['b','Blank: gets a name','row']]);
+  f.put('p',{k:'p',cells:['Some','&','n']});f.put('v',{k:'v',cells:['Some','&','7']});f.say('Every pattern is a picture with blanks in it. Say it aloud: <b>"what arrives looks like ___"</b>.',{L:[2],ms:3400});
+  f.put('s',{k:'f1',v:'Some'});f.put('s',{k:'f2',v:'&'});f.say('<code>Some</code> and <code>&</code> are fixed parts. They have to be in the value, or the picture does not fit.',{L:[2],ms:3300,m:{'p.0':'y','p.1':'y',f1:'y',f2:'y'}});
+  f.put('b',{k:'b1',v:'n'});f.say('A <b>lowercase name</b> is a blank. It accepts anything at all, and you choose what to call it.',{L:[2],ms:3200,m:{'p.2':'g',b1:'g'}});
+  f.say('Compare part by part. Some fits Some.',{L:[2],ms:1700,m:{'p.0':'g','v.0':'g'}});f.say('& fits &.',{L:[2],ms:1400,m:{'p.0':'g','v.0':'g','p.1':'g','v.1':'g'}});
+  f.set('b1',{n:'n',v:'7'});f.out='7';f.say('What is left over goes into the blank: <b>n is 7</b>. A pattern creates exactly its lowercase names, and nothing else.',{L:[2],ms:4300,m:{'p.2':'g','v.2':'g',b1:'g'}});return f}
+
+const SLIP=[['w','Slip: the pattern'],['p','Parcel: the value'],['c','Clerk: the compiler'],['h','Hands: the running program'],['f','Shelf: your variable','full row']];
+const line=(t,c)=>({t,c});
+function slip(){const f=R(SLIP);
+  f.put('w',{k:'s',kind:'slip',title:'&&n',lines:[line('a box'),line('in it, a box'),line('in that, a thing. Call it n')]});f.say('Before anything arrives, <b>you write a slip</b>. It says what you expect. A slip is only paper. It cannot open anything.',{L:[1],ms:4200});
+  f.put('p',{k:'b',kind:'parcel',n:2,open:0,label:'&&i32'});f.say('The parcel comes in. Its label says what is inside: a reference to a reference to a number.',{L:[0],ms:3000});
+  f.put('c',{k:'c',kind:'who',who:'clerk',v:'Does the slip fit the label?'});f.say('<b>Compile time.</b> The clerk compares the slip with the label. No box has been touched yet.',{L:[1],ms:3100});
+  f.set('s',{lines:[line('a box','ok'),line('in it, a box','ok'),line('in that, a thing. Call it n','ok')]});f.set('c',{v:'It fits. Work order: open 2, n is an i32.'});f.say('Two boxes on the slip, two on the label. The clerk <b>decides</b> what must happen, and what type n will have.',{L:[1],ms:4000});
+  f.set('s',{c:'gone'});f.set('c',{c:'gone',v:'Finished for today.'});f.say('The slip goes in the bin. <b>Patterns do not exist while your program runs.</b> Only the work order is left.',{L:[1],ms:3600});
+  f.put('h',{k:'h',kind:'who',who:'hands',v:'Opening box 1…'});f.set('b',{open:1});f.say('<b>Run time.</b> The hands follow the work order. The first box is opened.',{L:[1],ms:2500});
+  f.set('h',{v:'Opening box 2…'});f.set('b',{open:2});f.say('And the second. This is the part people call <b>"peeling"</b>. It is the result, not something the slip did.',{L:[1],ms:3700});
+  f.put('f',{k:'n',kind:'watch',n:'n',v:'7',fr:'b'});f.set('h',{v:'Done.'});f.out='7';f.say('n is on the shelf. <b>The slip declares. The clerk decides. The hands unwrap.</b>',{L:[2],ms:4800,m:{n:'g'}});return f}
+function wrong(){const f=R(SLIP.slice(0,4));
+  f.put('w',{k:'s',kind:'slip',title:'&n',lines:[line('a box'),line('in it, a thing. Call it n')]});f.say('The slip promises <b>one box</b> with something in it.',{L:[0],ms:2300});
+  f.put('p',{k:'b',kind:'parcel',n:0,open:0,label:'integer'});f.say('But 10 arrives as it is. No box.',{L:[0],ms:2200});
+  f.put('c',{k:'c',kind:'who',who:'clerk',v:'Where is the box?'});f.set('s',{lines:[line('a box','no'),line('in it, a thing. Call it n')]});f.say('The clerk checks the first line, and it does not fit.',{L:[0],ms:2400});
+  f.set('c',{v:'Rejected.'});f.say('Nothing was unwrapped, because <b>there was nothing to unwrap</b>. If & meant "cancel the other &", this line would be harmless. It is a requirement, not a command.',{L:[0],ms:5600,err:'error[E0308]: mismatched types'});return f}
+function empty(){const f=R([['w','Slip for each arm'],['p','Parcel'],['h','Hands: the running program'],['f','Shelf','row']]);
+  f.put('w',{k:'s',kind:'slip',title:'Some(&n)',lines:[line('a crate marked Some'),line('in it, a box'),line('in that, n')]});f.put('w',{k:'s2',kind:'slip',title:'None',lines:[line('an empty crate')]});f.say('Sometimes the clerk <b>cannot know in advance</b>. An Option may be full or empty, so you hand in a slip for each case.',{L:[2,3],ms:4000});
+  f.put('p',{k:'b',kind:'parcel',n:2,open:0,label:'Option'});f.put('h',{k:'h',kind:'who',who:'hands',v:'Is anything in it?'});f.say('Now the check has to happen <b>while the program runs</b>. The hands look at the crate first.',{L:[0,1],ms:3200});
+  f.set('h',{v:'Full. First slip.'});f.set('b',{open:2});f.set('s',{lines:[line('a crate marked Some','ok'),line('in it, a box','ok'),line('in that, n','ok')]});f.say('It is a Some, so the first slip fits.',{L:[2],ms:2100});
+  f.put('f',{k:'n',kind:'watch',n:'n',v:'7',fr:'b'});f.out='7';f.say('n is filled, and that arm runs.',{L:[2],ms:2100,m:{n:'g'}});
+  f.del('n');f.set('s',{lines:[line('a crate marked Some'),line('in it, a box'),line('in that, n')]});f.put('p',{k:'b2',kind:'parcel',n:1,open:0,label:'Option',empty:1});f.del('b');f.set('h',{v:'Is anything in it?'});f.say('The next crate looks the same from outside.',{L:[0,1],ms:2000});
+  f.set('b2',{open:1});f.set('h',{v:'Empty. Second slip.'});f.set('s',{lines:[line('a crate marked Some','no'),line('in it, a box'),line('in that, n')]});f.set('s2',{lines:[line('an empty crate','ok')]});f.say('The first slip does <b>not</b> fit. That is not an error. It is the reason you wrote a second one.',{L:[3],ms:3500});
+  f.out='7\nempty';f.say('This is where "peel" lets you down. It has no story for <b>not fitting</b>, and in a match, not fitting is half the logic.',{L:[3],ms:4500});return f}
+function noamp(){const f=R(SH.map((z,i)=>i?['p','The picture &k']:['s','Stack']));
+  f.put('s',{k:'v',v:'99'});f.put('s',{k:'r',n:'r',v:'&99'});f.ar=[['r','v','shr']];f.say('The reference is built here, and then given the name r.',{L:[0],ms:2400});
+  f.put('p',{k:'q',w:['&'],v:'___'});f.say('Next line. There is <b>no & on the right side</b>, only r. So there is nothing for the left & to "cancel".',{L:[1],ms:3900,m:{q:'y'}});
+  f.say('It does not need one. The picture is compared with the <b>type of what arrives</b>, not with the symbols you can see. r is a &i32, so it fits.',{L:[1],ms:4300,m:{'q~0':'g',r:'g'}});
+  f.put('s',{k:'k',n:'k',v:'99',fr:'v'});f.out='99 99';f.say('k is a <b>new number</b>, read through r. Nothing was taken off r. It still points where it did.',{L:[1,2],ms:4300,m:{k:'g'}});return f}
+function layers(){const f=R([['a','What arrives'],['p','The picture'],['r','What each name holds','full']]);
+  f.put('a',{k:'v',w:['&','&'],v:'7'});f.say('The same value arrives three times: <b>two layers</b> around a 7.',{L:[0],ms:2400});
+  const go=(L,w,n,rw,t,cap,ms)=>{f.put('p',{k:'q',w,v:n});const m={q:w.length?undefined:'y'};w.forEach((_,i)=>{m['q~'+i]='g';m['v~'+i]='g'});f.say(cap[0],{L,ms:ms[0],m});f.put('r',{k:n,n:n+': '+t,w:rw,v:'7',fr:'v'});f.say(cap[1],{L,ms:ms[1],m:{[n]:'g'}})};
+  go([1],[],'x',['&','&'],'&&i32',['A bare name has no fixed parts, so nothing is accounted for.','2 layers − 0 in the picture = <b>2 left</b>. x keeps both.'],[2500,2600]);
+  go([2],['&'],'y',['&'],'&i32',['This picture has one &, which accounts for the outer layer.','2 − 1 = <b>1 left</b>.'],[2300,2000]);
+  go([3],['&','&'],'z',[],'i32',['And this one has two.','2 − 2 = <b>none left</b>. z is a plain number.'],[1900,2200]);
+  f.out='7 7 7';f.say('That is all the arithmetic there is: <b>layers in the value, minus & signs in the picture</b>.',{L:[4],ms:4200});return f}
+function bare(){const f=R([['v','Outside the match'],['a','The first arm'],['r','Inside that arm','full row']]);
+  f.put('v',{k:'e',n:'expected',v:'3'});f.put('v',{k:'n',n:'n',v:'8'});f.say('You want to ask: is n equal to expected?',{L:[0,1],ms:2300});
+  f.put('a',{k:'q',v:'expected'});f.say('But this is pattern position, and <code>expected</code> is a lowercase name. So it is not a question. It is a <b>blank</b>.',{L:[3],ms:3900,m:{q:'y'}});
+  f.say('A blank fits everything, including 8.',{L:[3],ms:2100,m:{q:'g',n:'g'}});
+  f.put('r',{k:'e2',n:'expected',v:'8',fr:'n'});f.out='matched 8';f.say('A <b>new</b> variable called expected now holds 8. The outer 3 was never looked at.',{L:[3],ms:3500,m:{e2:'r'}});
+  f.say('The second arm can never run. The compiler only gives a <b>warning</b>: unreachable pattern.',{L:[4],ms:3900});return f}
+
+const NEW=[
+{id:'grammars',t:'Expressions and patterns',p:'Rust has two grammars that look alike. An <b class="gx">expression</b> builds a value. A <b class="gp">pattern</b> describes a value that is arriving, with blanks for the parts you want to name. The same symbols appear in both, and the code below is coloured to show which one you are in.',l:[
+{id:'mirror',title:'One line, both grammars',q:'Why does & seem to disappear on both sides?',...G('let ⟦P&n⟧ = ⟦X&10⟧;\nprintln!("{n}");'),go:mirror,note:`<p>Whenever a symbol confuses you, ask one question: <b>am I building a value here, or receiving one?</b></p><ul><li>Building: <code>&</code> adds a reference, <code>Some(x)</code> wraps, <code>(a, b)</code> joins, <code>x</code> reads a variable.</li><li>Receiving: <code>&</code> expects a reference, <code>Some(x)</code> expects a Some, <code>(a, b)</code> expects a pair, <code>x</code> <b>creates</b> a variable.</li></ul>`},
+{id:'constructors',title:'& is a box spelled with a symbol',q:'Why does Some(x) feel natural and &n feel strange?',...G('struct Ref<T>(T);\nlet ⟦PRef(a)⟧ = ⟦XRef(10)⟧;\nlet ⟦P&b⟧ = ⟦X&10⟧;\nlet ⟦P(c, d)⟧ = ⟦X(1, 2)⟧;\nprintln!("{a} {b} {c} {d}");'),go:family,note:`<p>If & were spelled <code>Ref</code>, you would never have asked. When & trips you up, read it as "Ref" in your head.</p><p><b>What may appear in a pattern:</b> things that <b>build</b> values, such as <code>Some(…)</code>, <code>(…)</code>, <code>Point { … }</code>, <code>[…]</code> and <code>&</code>. Things that <b>calculate</b>, such as <code>*n</code>, <code>n + 1</code> or <code>n.len()</code>, may not. That is why there is no <code>*</code> in patterns, and why filling the blanks never needs any solving.</p><p>A reference is only a "box" as a type. Nothing is stored inside it. It points at something that lives elsewhere.</p>`},
+{id:'eight-places',top:1,title:'Which grammar am I in?',q:'Where are patterns allowed?',...G('fn show(⟦P(a, b)⟧: (i32, i32)) {\n    println!("{a} {b}");\n}\n\nlet ⟦Pp⟧ = ⟦X(1, 2)⟧;\nshow(⟦Xp⟧);\nlet ⟦PSome(n)⟧ = ⟦XSome(4)⟧ else { return };\nif let ⟦PSome(m)⟧ = ⟦XSome(n)⟧ {\n    println!("{m}");\n}\nfor ⟦Pi⟧ in ⟦X[5, 6]⟧ { print!("{i} "); }\nlet ⟦Pmut v⟧ = ⟦Xvec![7]⟧;\nwhile let ⟦PSome(t)⟧ = ⟦Xv.pop()⟧ {\n    println!("{t}");\n}\nlet ⟦Padd⟧ = ⟦X|⟦Px, y⟧| x + y⟧;\nmatch ⟦Xadd(1, 2)⟧ {\n    ⟦P3⟧ => println!("three"),\n    ⟦P_⟧ => println!("other"),\n}'),go:where,note:`<p>The technical words are <b>irrefutable</b>, for a pattern that always fits, and <b>refutable</b>, for one that may not. That gives you a simple rule about the word "peel":</p><ul><li><b>Must always fit</b> (let, for, fn, closures): "peel" is a fine way to think. You are only reading off values.</li><li><b>May fail</b> (match, if let, while let, let … else): think "does this picture fit?".</li></ul><p>A type is not part of the pattern. In <code>let x: &i32 = …</code>, the & after the colon belongs to a third grammar, for types, and it simply names the type "reference to i32".</p>`},
+{id:'closure-both',title:'A closure uses both at once',q:'What are the pipes really doing?',...G('let ⟦Pf⟧ = ⟦X|⟦P(a, b)⟧| a + b⟧;\nprintln!("{}", f(⟦X(1, 2)⟧));'),go:closb,note:`<p>This is why <code>|&&n|</code>, <code>|(name, count)|</code> and <code>|_|</code> are all allowed. Anything you can write after <code>let</code> can go between the pipes, as long as it always fits.</p><p>The body reaches as far to the right as it can, so in <code>|x| x + 1</code> the body is all of <code>x + 1</code>.</p>`}]},
+{id:'packing-slip',t:'The packing slip',p:'A mental model for reading any pattern. Three different things are easy to mix up: what you wrote, what the compiler does with it, and what happens to the value. Give each one its own person, and the confusion goes away.',l:[
+{id:'blanks',title:'Fixed parts and blanks',q:'How do I read a pattern I have never seen before?',...G('let value = Some(&7);\nmatch value {\n    ⟦PSome(&n)⟧ => println!("{n}"),\n    ⟦PNone⟧ => println!("nothing"),\n}'),go:blanks,note:`<p><b>Three steps for any pattern:</b> split it into fixed parts and blanks. Say "what arrives looks like …". Then fill in the blanks.</p><ul><li><b>Fixed:</b> <code>Some</code>, <code>None</code>, struct names, <code>&</code>, <code>( )</code>, <code>[ ]</code>, literals like <code>3</code>, and constants in CAPITALS.</li><li><b>Blanks:</b> lowercase names, <code>_</code> for one you will not name, and <code>..</code> for several you will not name.</li></ul>`},
+{id:'slip',top:1,title:'The slip, the clerk and the hands',q:'Who does the peeling?',...G('let parcel = &&7;\nlet ⟦P&&n⟧ = parcel;\nprintln!("{n}");'),go:slip,note:`<ul><li><b>The slip</b> is the pattern. It declares a shape and does nothing.</li><li><b>The clerk</b> is the compiler. It checks the shape, works out the types and writes the instructions.</li><li><b>The hands</b> are the running program. They read through each layer to reach the value.</li></ul><p>So <b>"peel" describes the result</b>. It is a good word: it gives you the right direction and the right type. Only avoid the sentence "the & does something to n". Before the match, n does not exist yet. It is the blank.</p><p><b>Where the comparison stops:</b> real hands empty a box. Rust only <b>reads through</b> a reference. The 7 stays where it was, and n is a copy of it. For a value that cannot be copied, such as a String, <code>let &s = r;</code> does not compile, because you may not take something out of what you only borrowed.</p>`},
+{id:'slip-wrong',top:1,title:'When the slip is wrong',q:'What if there is no & to match?',bad:1,...G('let ⟦P&n⟧ = ⟦X10⟧;\nprintln!("{n}");'),go:wrong,note:`<p>The error is found by the clerk, so it costs nothing at run time. When you see "mismatched types" on a pattern, compare the slip with the label: which fixed part is not there?</p>`,alt:[['Fix it by describing what really arrives','let n = 10;\nprintln!("{n}");','10','']]},
+{id:'slip-empty',top:1,title:'When the crate might be empty',q:'What if the pattern only fits sometimes?',...G('for p in [Some(&7), None] {\n    match p {\n        ⟦PSome(&n)⟧ => println!("{n}"),\n        ⟦PNone⟧ => println!("empty"),\n    }\n}'),go:empty,note:`<p>The clerk still has a job here: checking that your slips cover <b>every</b> possible case. Leave out the <code>None</code> arm and the program does not compile.</p><p>It is also why <code>let Some(x) = opt;</code> is refused. That is a slip which may not fit, in a place with no second slip. Add an <code>else</code> to say what happens then:</p>`,alt:[['A way out for a slip that may not fit','let opt = Some(5);\nlet Some(x) = opt else {\n    return;\n};\nprintln!("{x}");','5','']]},
+{id:'no-ampersand',title:'The slip never looks across the =',q:'Does the left & cancel the right &?',...G('let r = ⟦X&99⟧;\nlet ⟦P&k⟧ = ⟦Xr⟧;\nprintln!("{k} {r}");'),go:noamp,note:`<p>The slip does not say where the boxes came from. They may have been packed ten lines earlier, or by a library you have never read. That is exactly the situation in <code>.filter(|&&n| …)</code>: you never see the two & signs being added.</p>`},
+{id:'layer-count',title:'Counting layers',q:'What type will my variable have?',...G('let v = ⟦X&&7⟧;\nlet ⟦Px⟧ = v;\nlet ⟦P&y⟧ = v;\nlet ⟦P&&z⟧ = v;\nprintln!("{} {} {}", **x, *y, z);'),go:layers,note:`<p>Whatever you do not describe in the pattern, you have to handle in the body with <code>*</code>. Look at the last line: two stars, one star, none. The total is always two.</p><p><b>One exception:</b> if you match a reference with a pattern that has <b>no &</b>, such as <code>match &opt { Some(s) => … }</code>, Rust adds the reference to the names for you. The example "Matching on a reference" shows that.</p>`},
+{id:'bare-name',title:'The trap: a name is never a question',q:'Why does my match always take the first arm?',...G('let expected = 3;\nlet n = 8;\nmatch n {\n    ⟦Pexpected⟧ => println!("matched {expected}"),\n    ⟦P_⟧ => println!("other"),\n}'),go:bare,note:`<p>This is also why Rust wants constants in CAPITALS. In a pattern, <code>EXPECTED</code> is a fixed part to compare with, and <code>expected</code> is a blank to fill. Only the spelling tells you which.</p>`,alt:[['Fix it with a guard','let expected = 3;\nlet n = 8;\nmatch n {\n    x if x == expected => println!("yes {x}"),\n    _ => println!("other"),\n}','other','<p>After <code>if</code> you are back in expression grammar, where expected is read like any other variable.</p>']]}]}];
+C.splice(C.findIndex(c=>c.id==='patterns'),0,...NEW);
+if(typeof module!=='undefined')module.exports={C};
+
+</script>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const KW=/(\/\/.*$)|("[^"]*"|'(?:[^'\\])')|('[a-z]+\b)|\b(let|mut|fn|move|match|if|else|for|in|return|struct|impl|Some|None|Ok|Err|Vec|String|Box|Result|Option|Arc|Mutex|use|while|trait|dyn|self|Self|i32|u32|char|str)\b/g;
+const paint=s=>s.split('\n').map(l=>{let o='',p=0;l.replace(KW,(m,c,q,t,k,i)=>{o+=esc(l.slice(p,i))+(c?`<em>${esc(c)}</em>`:q?`<i>${esc(q)}</i>`:t?`<u>${esc(t)}</u>`:`<b>${k}</b>`);p=i+m.length;return m});return`<span class="l">${o+esc(l.slice(p))||' '}</span>`}).join('');
+// Colour the two grammars: ⟦X…⟧ expression, ⟦P…⟧ pattern (may be nested one level).
+const gpaint=s=>{const parts=s.split(/(⟦[PX]|⟧|\n)/);let o='<span class="l">',open=[];
+  parts.forEach(t=>{if(t==='⟦P'||t==='⟦X'){o+=`<span class="${t==='⟦P'?'gp':'gx'}">`;open.push(t)}else if(t==='⟧'){o+='</span>';open.pop()}else if(t==='\n')o+=' </span><span class="l">';else if(t)o+=paint(t).replace(/^<span class="l">|<\/span>$/g,'')});return o+'</span>'};
+const WATCH='<svg class="wt" viewBox="0 0 40 60" width="30" height="45" aria-hidden="true"><path d="M13 2h14l2 14H11zM11 44h18l-2 14H13z" fill="#6b4a34"/><circle cx="20" cy="30" r="17" fill="#d9b04c"/><circle cx="20" cy="30" r="13" fill="#fffdf5"/><path d="M20 21v9l6 4" fill="none" stroke="#101418" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const WHO={clerk:'<svg viewBox="0 0 60 60" width="52" height="52" aria-hidden="true"><path d="M8 60c0-16 9-22 22-22s22 6 22 22z" fill="#2f5d8a"/><path d="M24 38h12l-6 12z" fill="#fff"/><circle cx="30" cy="22" r="13" fill="#e8b48c"/><path d="M15 18c2-14 28-14 30 0z" fill="#1d3a57"/><path d="M13 18h34v4H13z" fill="#17304a"/><circle cx="25" cy="25" r="1.7"/><circle cx="35" cy="25" r="1.7"/></svg>',
+  hands:'<svg viewBox="0 0 60 60" width="52" height="52" aria-hidden="true"><path d="M2 60V44l14-20c3-3 8 0 6 4l-6 12 12-2c4 0 4 6 0 7l-12 5-4 10zM58 60V44L44 24c-3-3-8 0-6 4l6 12-12-2c-4 0-4 6 0 7l12 5 4 10z" fill="#e8b48c" stroke="#a86f48" stroke-width="1.5" stroke-linejoin="round"/></svg>'};
+let speed=1;const all=[];
+const LH=23,COL={g:'#8fdc9f',b:'#8fc0ff',r:'#ff7b86'};
+const item=(i,m)=>{
+  const cl=k=>m[k]?' '+m[k]:'';let b;
+  if(i.kind==='parcel'){let h=i.empty?'<span class="void">empty</span>':WATCH;for(let j=i.n;j>0;j--)h=`<span class="bx${j<=i.open?' op':''}">${j>i.open?'<u></u>':''}${h}</span>`;b=`<span class="pc"><span class="tag">${esc(i.label)}</span>${h}</span>`;return`<div class="it bare ${i.c||''}" data-k="${i.k}">${b}</div>`}
+  if(i.kind==='slip')return`<div class="it slip ${i.c||''}" data-k="${i.k}"><strong>${esc(i.title)}</strong>${i.lines.map(l=>`<span class="${l.c||''}"><i>${l.c==='ok'?'✓':l.c==='no'?'✗':'·'}</i>${esc(l.t)}</span>`).join('')}</div>`;
+  if(i.kind==='who')return`<div class="it bare who ${i.c||''}" data-k="${i.k}">${WHO[i.who]}<span class="say">${esc(i.v)}</span></div>`;
+  if(i.kind==='watch')b=`<span class="v wv">${WATCH}${esc(i.v)}</span>`;
+  else if(i.cells)b=`<span class="cs">${i.cells.map((c,j)=>`<span class="ce${c==='–'?' em':''}${cl(i.k+'.'+j)}" data-k="${i.k}.${j}">${esc(c)}</span>`).join('')}</span>`;
+  else if(i.w)b=`<span class="v">${i.w.reduceRight((h,w,j)=>`<span class="wr${cl(i.k+'~'+j)}"><s>${esc(w)}</s>${h}</span>`,esc(i.v))}</span>`;
+  else b=`<span class="v">${esc(i.v)}</span>`;
+  return`<div class="it ${i.c||''}${cl(i.k)}" data-k="${i.k}">${i.n?`<span class="n">${esc(i.n)}</span>`:''}${b}</div>`};
+function mount(el,les){
+  const f=les.go(),N=f.fr.length,nb=Math.max(...f.fr.map(x=>x.bars.length));
+  el.innerHTML=`<pre class="src" tabindex="0" aria-label="Rust code" style="--gut:${nb?nb*20+4:0}px">${les.gcode?gpaint(les.gcode):paint(les.code)}</pre><div class="stage${les.top?' top':''}"><div class="scene">${f.zones.map(z=>`<div class="zone ${z.o}" data-z="${z.id}"><h4>${esc(z.t)}</h4><div class="its"></div></div>`).join('')}<svg class="ar" aria-hidden="true"></svg></div><p class="out"></p><p class="cap"></p><div class="ctl"><button class="pp"></button><button class="pv" aria-label="Previous step">Back</button><button class="nx" aria-label="Next step">Next</button><input type="range" min="0" max="${N-1}" aria-label="Step"><button class="sp" aria-label="Change speed"></button></div></div>`;
+  const sc=$('.scene',el),src=$('.src',el),lines=$$('.l',src),rng=$('input',el),pp=$('.pp',el),out=$('.out',el);
+  const bars=Array.from({length:nb},(_,i)=>{const b=document.createElement('span');b.className='bar';b.style.left=7+i*20+'px';src.append(b);return b});
+  const pl={el,i:0,on:!calm,seen:false,tm:0};
+  const rects=()=>{const o=sc.getBoundingClientRect(),m={};$$('[data-k]',sc).forEach(e=>{const r=e.getBoundingClientRect();m[e.dataset.k]={x:r.left-o.left,y:r.top-o.top,w:r.width,h:r.height,e}});return m};
+  const arrows=(x,R)=>{const W=sc.clientWidth;let side=0;$('.ar',sc).innerHTML=x.ar.map(([a,b,t])=>{const p=R[a],q=R[b];if(!p||!q)return'';let d,h;const py=p.y+p.h/2;
+      if(q.x>p.x+p.w*.6&&q.x>p.x+30&&Math.abs(q.y-p.y)<400&&q.x>=p.x+p.w-4){const x1=p.x+p.w,x2=q.x-7,y2=q.y+q.h/2,c=Math.max(14,(x2-x1)/2);d=`M${x1} ${py}C${x1+c} ${py} ${x2-c} ${y2} ${x2} ${y2}`;h=`M${x2-1} ${y2-5}l8 5-8 5z`}
+      else if(Math.abs(q.y-p.y)<20&&q.x<p.x-30){const x1=p.x+p.w/2,x2=q.x+q.w/2,t=Math.min(p.y,q.y)-20;d=`M${x1} ${p.y}C${x1} ${t} ${x2} ${t} ${x2} ${q.y-6}`;h=`M${x2-5} ${q.y-8}l5 8 5-8z`}
+      else if(b.includes('.')||q.x>p.x+30||q.x<p.x-30){const x1=p.x+p.w/2,up=q.y<p.y,y1=up?p.y:p.y+p.h,x2=q.x+q.w/2,y2=up?q.y+q.h+7:q.y-7,c=Math.abs(y2-y1)/2;d=`M${x1} ${y1}C${x1} ${y1+(up?-c:c)} ${x2} ${y2+(up?c:-c)} ${x2} ${y2}`;h=up?`M${x2-5} ${y2+1}l5-8 5 8z`:`M${x2-5} ${y2-1}l5 8 5-8z`}
+      else{const x1=p.x,y2=q.y+q.h/2+(side?6:-2),x2=q.x-7,bx=Math.min(x1,x2)-9-side++*5;d=`M${x1} ${py}C${bx} ${py} ${bx} ${y2} ${x2} ${y2}`;h=`M${x2-1} ${y2-5}l8 5-8 5z`}
+      return`<g class="${t}"><path class="p" d="${d}"/><path class="h" d="${h}"/></g>`}).join('')};
+  const fill=x=>f.zones.forEach(z=>$(`[data-z="${z.id}"] .its`,sc).innerHTML=x.z[z.id].map(i=>item(i,x.m)).join(''));
+  // Reserve the tallest frame's height so the page never jumps.
+  pl.fit=()=>{const zs=$$('.zone',sc);zs.forEach(z=>z.style.minHeight='');const h=zs.map(()=>0);f.fr.forEach(x=>{fill(x);zs.forEach((z,i)=>h[i]=Math.max(h[i],z.offsetHeight))});zs.forEach((z,i)=>z.style.minHeight=h[i]+'px');
+    out.style.minHeight='';const o=out.textContent;let m=0;f.fr.forEach(x=>{out.className='out'+(x.err?' er':'');out.textContent=x.err||x.out||' ';m=Math.max(m,out.offsetHeight)});out.style.minHeight=m+'px'};
+  pl.draw=pop=>{const x=f.fr[pl.i],old=pop&&!calm?rects():null;fill(x);const now=rects();arrows(x,now);
+    if(old)for(const k in now){const s=now[k],it=k.includes('.')?null:Object.values(x.z).flat().find(i=>i.k===k),from=it&&it.fr?old[it.fr]:x.move&&x.move[1]===k?old[x.move[0]]:old[k];
+      if(from){const dx=from.x-s.x,dy=from.y-s.y;if(Math.abs(dx)+Math.abs(dy)>2){s.e.style.zIndex=5;if(k.includes('.')&&!(x.move&&x.move[1]===k))continue;s.e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:650/speed,easing:'cubic-bezier(.5,0,.2,1)'})}}
+      else if(!k.includes('.'))s.e.animate([{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'none'}],{duration:350/speed})}
+    if(old)$('.ar',sc).animate([{opacity:0},{opacity:0,offset:.55},{opacity:1}],{duration:800/speed});
+    lines.forEach((l,i)=>{l.classList.toggle('on',x.L.includes(i)&&!x.err);l.classList.toggle('er',!!x.err&&x.L.includes(i))});
+    bars.forEach((b,i)=>{const q=x.bars[i];b.style.opacity=q?1:0;if(q){b.textContent=q.n;b.style.background=COL[q.c];b.style.top=14+q.a*LH+1+'px';b.style.height=(q.z-q.a+1)*LH-2+'px'}else b.style.height=0});
+    out.className='out'+(x.err?' er':'');out.textContent=x.err||x.out||' ';$('.stage',el).classList.toggle('bad',!!x.err);
+    $('.cap',el).innerHTML=x.cap.replace(/&(?=[a-z\s<\d]|mut)(?!amp;|lt;|gt;)/g,'&amp;');rng.value=pl.i;rng.setAttribute('aria-valuetext',`Step ${pl.i+1} of ${N}`)};
+  pl.lab=()=>{pp.textContent=pl.on?'Pause':'Play';$('.sp',el).textContent=speed+'×'};
+  pl.run=()=>{clearTimeout(pl.tm);if(pl.on&&pl.seen)pl.tm=setTimeout(()=>{pl.i=(pl.i+1)%N;pl.draw(pl.i>0);pl.run()},f.fr[pl.i].ms*1.1/speed)};
+  pl.go=i=>{pl.on=false;pl.i=(i+N)%N;pl.draw(true);pl.lab();pl.run()};
+  pp.onclick=()=>{pl.on=!pl.on;pl.lab();pl.run()};$('.pv',el).onclick=()=>pl.go(pl.i-1);$('.nx',el).onclick=()=>pl.go(pl.i+1);rng.oninput=()=>pl.go(+rng.value);
+  $('.sp',el).onclick=()=>{speed=speed===1?2:speed===2?.5:1;all.forEach(p=>{p.lab();p.run()})};
+  pl.fit();if(calm)pl.i=N-1;pl.draw(false);pl.lab();return pl;
+}
+const amp=h=>h.replace(/&(?!amp;|lt;|gt;)/g,'&amp;');
+$('#main').innerHTML=C.map(c=>`<section><div class="chap" id="${c.id}"><h2>${c.t}</h2><p>${amp(c.p)}</p></div>${c.l.map(l=>`<article class="les" id="${l.id}"><h3>${esc(l.title)}</h3><p class="q">${esc(l.q)}</p><span class="verd ${l.bad?'no':''}">${l.bad?'Does not compile':'Compiles'}</span><div class="pl"></div>${amp(l.note)}${(l.alt||[]).map(a=>`<h4 class="s">${esc(a[0])}</h4><pre class="src alt" tabindex="0">${paint(a[1])}</pre>${amp(a[3])}`).join('')}</article>`).join('')}</section>`).join('');
+$('#side').innerHTML=C.map(c=>`<b>${c.t}</b>${c.l.map(x=>`<a href="#${x.id}">${esc(x.title)}</a>`).join('')}`).join('');
+$('#jump').innerHTML=C.map(c=>`<optgroup label="${c.t}">${c.l.map(x=>`<option value="${x.id}">${esc(x.title)}</option>`).join('')}</optgroup>`).join('');
+let jumping=0;
+$('#jump').onchange=e=>{const id=e.target.value,el=document.getElementById(id),go=()=>{if(Math.abs(el.getBoundingClientRect().top-76)>8)el.scrollIntoView({behavior:'instant',block:'start'})};clearTimeout(jumping);e.target.blur();go();const t=[60,300,650],next=()=>{go();const d=t.shift();if(d)jumping=setTimeout(next,d);else{jumping=0;mark(id)}};jumping=setTimeout(next,0)};
+['touchstart','wheel'].forEach(x=>addEventListener(x,()=>{clearTimeout(jumping);jumping=0},{passive:true}));
+const seeP=new IntersectionObserver(es=>es.forEach(e=>{const p=e.target.pl;p.seen=e.isIntersecting;p.run()}),{threshold:.25});
+C.forEach(c=>c.l.forEach(l=>{const el=$('#'+l.id+' .pl');el.pl=mount(el,l);all.push(el.pl);seeP.observe(el)}));
+const mark=id=>{$$('#side a').forEach(a=>a.classList.toggle('on',a.hash==='#'+id));$('#jump').value=id};
+const seeL=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!jumping)mark(e.target.id)}),{rootMargin:'-25% 0px -70% 0px'});
+$$('.les').forEach(a=>seeL.observe(a));mark(C[0].l[0].id);
+const redraw=()=>all.forEach(p=>{p.fit();p.draw(false)});let rt,rw=innerWidth;addEventListener('resize',()=>{if(innerWidth===rw)return;rw=innerWidth;clearTimeout(rt);rt=setTimeout(redraw,150)});document.fonts?.ready.then(redraw);
+if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
+const hv=$('#hero b'),hd=$$('#hero div');let hi=0;const hs=()=>{hv.style.left=`calc(${hi} * (33.333% + ${'1px'}))`;hd.forEach((d,i)=>{d.className=i===hi?'on':'off'});hi=(hi+1)%3};hs();if(!calm)setInterval(hs,2200);
+}
+
+</script>
+</body></html>
